@@ -463,6 +463,13 @@ window.chimtu.onPetAction(({ event, state, facingLeft, kind, minutes, task, mess
       setMotionState(sleeping ? 'sleeping' : defaultRestState());
     }, 2000);
   }
+  if (event === 'summon') {
+    if (lastStatus?.active && !lastStatus.paused && lastStatus.kind === 'focus') {
+      say(lastStatus.task ? `Locked in: ${lastStatus.task}!` : 'Locked in right here!', 2600);
+    } else {
+      playTimedAction('flexing', 'Right here! Ready to lift!', 2400);
+    }
+  }
   if (event === 'flex') playTimedAction('flexing', 'Light weight, baby!', 3200);
   if (event === 'workout') playTimedAction('working-out', 'Pumping a quick set!', 4200);
   if (event === 'pushups') playTimedAction('pushups', 'Drop and give me 10!', 4200);

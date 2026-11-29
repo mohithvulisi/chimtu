@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, globalShortcut } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const { promisify } = require('util');
@@ -880,6 +880,20 @@ function togglePetVisibility() {
   updateTrayMenu();
 }
 
+function summonChimtu() {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  if (petWindow.isMinimized()) petWindow.restore();
+  if (!petWindow.isVisible()) petWindow.show();
+  petWindow.setAlwaysOnTop(true);
+  petWindow.moveTop();
+  petWindow.focus();
+  if (petSleeping) {
+    petSleeping = false;
+  }
+  sendToPet('summon', {});
+  updateTrayMenu();
+}
+
 function startWellnessCues() {
   stretchTimer = setInterval(() => {
     if (!petSleeping && !settings.dnd && settings.wellnessReminders) {
@@ -1038,10 +1052,13 @@ function buildActionMenuTemplate() {
   );
 
   if (petWindow && !petWindow.isDestroyed()) {
-    items.push({
-      label: petWindow.isVisible() ? 'Hide Chimtu' : 'Show Chimtu',
-      click: togglePetVisibility
-    });
+    items.push(
+      { label: 'Summon Chimtu', accelerator: 'CommandOrControl+Shift+C', click: summonChimtu },
+      {
+        label: petWindow.isVisible() ? 'Hide Chimtu' : 'Show Chimtu',
+        click: togglePetVisibility
+      }
+    );
   }
 
   items.push(
@@ -1289,10 +1306,19 @@ app.whenReady().then(() => {
   startWellnessCues();
   startTaskReminderLoop();
   scheduleNextWander(3500);
+
+  const registered = globalShortcut.register('CommandOrControl+Shift+C', summonChimtu);
+  if (!registered) {
+    console.warn('Could not register global shortcut CommandOrControl+Shift+C');
+  }
 });
 
 app.on('window-all-closed', (event) => {
   if (!quitting) event.preventDefault();
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
 });
 
 app.on('before-quit', () => {

@@ -83,6 +83,7 @@ npm test        # Runs Node built-in unit tests (node --test)
 
 ## Controls & Usage
 
+- **Summon Shortcut:** Press `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS) anytime to summon Chimtu to the front (and wake/unhide him).
 - **Drag:** Left-click and drag Chimtu anywhere on screen and drop him to watch gravity pull him down with a thud (his grounded position is remembered across restarts).
 - **Click / Double-click:** Single-click to poke Chimtu; double-click to start a 25-minute focus timer, or pause/resume the current timer.
 - **Hover:** Preview remaining timer countdown in a speech bubble.
