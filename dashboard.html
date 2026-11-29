@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none';" />
+    <title>Chimtu — Stats &amp; Ideas</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, sans-serif;
+        background: #141720;
+        color: #eef1f8;
+      }
+      h1 { margin: 0 0 12px; font-size: 16px; font-weight: 800; letter-spacing: .01em; }
+      h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9aa6c4; }
+      .card {
+        background: #1d2230;
+        border: 1px solid #2e364c;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .stat {
+        background: #141824;
+        border: 1px solid #2a3248;
+        border-radius: 8px;
+        padding: 8px;
+        text-align: center;
+      }
+      .stat-val { font-size: 18px; font-weight: 800; color: #b4c4ff; }
+      .stat-label { font-size: 10px; color: #9aa6c4; margin-top: 2px; }
+      .goal-bar { width: 100%; height: 6px; border-radius: 99px; background: #12151f; overflow: hidden; margin-bottom: 10px; }
+      .goal-fill { height: 100%; width: 0%; background: #647ee8; transition: width .25s ease; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      button {
+        border: 1px solid #3c4766;
+        border-radius: 7px;
+        background: #2b344d;
+        color: #eef1f8;
+        padding: 6px 10px;
+        font: 600 11px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      button:hover { background: #364160; }
+      button.primary { background: #4d64cb; border-color: #6b81e8; }
+      button.primary:hover { background: #5a72db; }
+      button.danger { background: #4b252c; border-color: #7a3b46; color: #ffd7dd; }
+      button:disabled { opacity: .5; cursor: default; }
+      .ideas-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+      .ideas-list { display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; }
+      .idea-item {
+        background: #141824;
+        border: 1px solid #2a3248;
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .idea-text { font-size: 12px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; }
+      .idea-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: #8f9bb8; }
+      .badge { padding: 2px 6px; border-radius: 99px; font-weight: 700; font-size: 9px; }
+      .badge.synced { background: #173d31; color: #7ce8be; }
+      .badge.local { background: #37301b; color: #f6cf78; }
+      .setting-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 0;
+        font-size: 12px;
+      }
+      input[type="number"] {
+        width: 58px;
+        padding: 4px 6px;
+        border-radius: 6px;
+        border: 1px solid #3c4766;
+        background: #141824;
+        color: #eef1f8;
+        font: 600 12px system-ui, sans-serif;
+      }
+      .empty { font-size: 12px; color: #8f9bb8; text-align: center; padding: 14px 4px; }
+      .status-note { font-size: 11px; color: #9aa6c4; margin-top: 6px; min-height: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>Chimtu — Stats &amp; Ideas</h1>
+
+    <section class="card">
+      <h2>Today&apos;s Focus</h2>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-val" id="stat-sessions">0 / 4</div>
+          <div class="stat-label">Sessions</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-minutes">0m</div>
+          <div class="stat-label">Focused</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-streak">0d</div>
+          <div class="stat-label">Streak</div>
+        </div>
+      </div>
+      <div class="goal-bar"><div class="goal-fill" id="goal-fill"></div></div>
+      <div class="row" id="timer-controls"></div>
+    </section>
+
+    <section class="card">
+      <div class="ideas-header">
+        <h2 style="margin: 0">Saved Notes &amp; Ideas</h2>
+        <button type="button" id="sync-all">Retry UiPath Sync</button>
+      </div>
+      <div class="ideas-list" id="ideas-list"></div>
+      <div class="status-note" id="sync-status"></div>
+    </section>
+
+    <section class="card">
+      <h2>Preferences</h2>
+      <div class="setting-row">
+        <label for="goal-input">Daily focus goal (sessions)</label>
+        <input id="goal-input" type="number" min="1" max="20" />
+      </div>
+      <div class="setting-row">
+        <label for="sound-toggle">Completion chime</label>
+        <input id="sound-toggle" type="checkbox" />
+      </div>
+      <div class="setting-row">
+        <label for="wellness-toggle">Stretch &amp; hydration cues</label>
+        <input id="wellness-toggle" type="checkbox" />
+      </div>
+      <div class="setting-row">
+        <label for="pep-toggle">Occasional pep-talks</label>
+        <input id="pep-toggle" type="checkbox" />
+      </div>
+      <div class="setting-row">
+        <label for="roam-toggle">Autonomous wandering &amp; climbing</label>
+        <input id="roam-toggle" type="checkbox" />
+      </div>
+      <div class="setting-row">
+        <label for="dnd-toggle">Do Not Disturb</label>
+        <input id="dnd-toggle" type="checkbox" />
+      </div>
+    </section>
+
+    <script src="dashboard.js"></script>
+  </body>
+</html>

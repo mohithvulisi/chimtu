@@ -3,288 +3,322 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none';" />
     <title>Chimtu</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
       body { font-family: system-ui, sans-serif; user-select: none; -webkit-app-region: no-drag; }
-      .pet { position: relative; width: 180px; height: 235px; cursor: grab; animation: idle-bob 2.6s ease-in-out infinite; -webkit-app-region: no-drag; }
-      .pet.picked-up { cursor: grabbing; animation: picked-up .24s ease-out infinite alternate; }
-      .pet.sleeping { animation: sleepy-sway 4s ease-in-out infinite; }
-      .pet.cheering { animation: cheer-hop .38s ease-in-out 8; }
-      .bubble { position: absolute; z-index: 3; top: 5px; left: 5px; max-width: 132px; padding: 6px 7px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; font-size: 10px; font-weight: 750; line-height: 1.2; box-shadow: 2px 3px 0 #24262b; opacity: 0; transform: translateY(5px) scale(.94); transition: opacity .18s, transform .18s; pointer-events: none; }
-      .pitch { position: absolute; z-index: 4; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; box-shadow: 2px 3px 0 #24262b; display: none; -webkit-app-region: no-drag; }
-      .pitch.show { display: block; }
-      .focus-setup { position: absolute; z-index: 4; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; box-shadow: 2px 3px 0 #24262b; display: none; -webkit-app-region: no-drag; }
-      .focus-setup.show { display: block; }
-      .focus-breach { position: absolute; z-index: 5; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #a44343; border-radius: 10px; background: #fff8f1; color: #24262b; box-shadow: 2px 3px 0 #7a3535; display: none; -webkit-app-region: no-drag; }
-      .focus-breach.show { display: block; }
-      .pitch label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
-      .focus-setup label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
-      .pitch textarea { width: 100%; height: 46px; resize: none; border: 1px solid #72757b; border-radius: 6px; padding: 5px; font: 11px system-ui, sans-serif; }
-      .focus-setup input { width: 100%; border: 1px solid #72757b; border-radius: 6px; padding: 6px; font: 11px system-ui, sans-serif; }
-      .pitch-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
-      .pitch button { border: 1px solid #24262b; border-radius: 6px; background: #5364a5; color: white; padding: 4px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
-      .pitch button.cancel { background: #fffdf5; color: #24262b; }
-      .focus-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
-      .focus-setup button { border: 1px solid #24262b; border-radius: 6px; background: #5364a5; color: white; padding: 4px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
-      .focus-setup button.cancel { background: #fffdf5; color: #24262b; }
-      .focus-breach p { margin: 5px 0; font-size: 10px; line-height: 1.3; }
-      .focus-breach .allowed-apps { font-weight: 800; overflow-wrap: anywhere; }
-      .focus-breach button { border: 1px solid #24262b; border-radius: 6px; background: #a44343; color: white; padding: 5px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
-      .bubble::after { content: ''; position: absolute; bottom: -8px; left: 25px; width: 12px; height: 12px; background: #fffdf5; border-right: 2px solid #24262b; border-bottom: 2px solid #24262b; transform: rotate(45deg); }
+      .pet { position: relative; width: 148px; height: 168px; cursor: grab; -webkit-app-region: no-drag; }
+      .pet.picked-up { cursor: grabbing; }
+      .bubble { position: absolute; z-index: 4; top: 3px; left: 4px; max-width: 140px; padding: 5px 7px; border: 2px solid #14151c; border-radius: 8px; background: #fffdf5; color: #1c1e26; font-size: 9.5px; font-weight: 750; line-height: 1.22; box-shadow: 2px 2px 0 #14151c; opacity: 0; transform: translateY(4px) scale(.94); transition: opacity .18s, transform .18s; pointer-events: none; }
+      .bubble::after { content: ''; position: absolute; bottom: -7px; left: 22px; width: 10px; height: 10px; background: #fffdf5; border-right: 2px solid #14151c; border-bottom: 2px solid #14151c; transform: rotate(45deg); }
       .bubble.show { opacity: 1; transform: translateY(0) scale(1); }
-      .focus-badge { position: absolute; z-index: 3; right: 7px; bottom: 24px; display: none; padding: 4px 6px; border: 1px solid #aebcf6; border-radius: 7px; background: #202a51e8; color: #fff; font: 800 9px system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: none; }
+      .pitch { position: absolute; z-index: 5; top: 3px; right: 3px; width: 142px; padding: 7px; border: 2px solid #14151c; border-radius: 8px; background: #fffdf5; color: #1c1e26; box-shadow: 2px 2px 0 #14151c; display: none; -webkit-app-region: no-drag; }
+      .pitch.show { display: block; }
+      .pitch label { display: block; margin-bottom: 4px; font-size: 10px; font-weight: 800; }
+      .pitch textarea { width: 100%; height: 46px; resize: none; border: 1px solid #72757b; border-radius: 5px; padding: 4px; font: 10.5px system-ui, sans-serif; color: #1c1e26; background: #fff; }
+      .pitch-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
+      .pitch button { border: 1px solid #14151c; border-radius: 5px; background: #5364a5; color: white; padding: 3px 7px; font: 700 9.5px system-ui, sans-serif; cursor: pointer; }
+      .pitch button.cancel { background: #fffdf5; color: #1c1e26; }
+      .focus-badge { position: absolute; z-index: 3; right: 4px; bottom: 15px; min-width: 64px; display: none; padding: 3px 5px 4px; border: 1px solid #aebcf6; border-radius: 6px; background: #202a51eb; color: #fff; font: 800 8.5px system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: none; }
       .focus-badge.show { display: block; }
-      .hint { position: absolute; bottom: 2px; width: 100%; text-align: center; color: #ffffffa8; font-size: 8px; letter-spacing: .03em; }
-      svg { position: absolute; bottom: 9px; left: 10px; width: 160px; overflow: visible; filter: drop-shadow(0 4px 3px #0005); image-rendering: pixelated; }
+      .focus-badge.break { border-color: #7ee3b8; background: #144134eb; }
+      .focus-badge.paused { border-color: #f3ca7a; background: #4a3712eb; }
+      .focus-progress { width: 100%; height: 2.5px; margin-top: 2px; border-radius: 99px; background: #ffffff30; overflow: hidden; }
+      .focus-progress-bar { height: 100%; width: 0%; background: #9db2ff; transition: width .35s linear; }
+      .focus-badge.break .focus-progress-bar { background: #6ee7b7; }
+      .focus-badge.paused .focus-progress-bar { background: #fbbf24; }
+      .dnd-pill { position: absolute; z-index: 3; left: 5px; bottom: 15px; display: none; padding: 2px 4px; border: 1px solid #8a93ab; border-radius: 5px; background: #1c202de6; color: #d6dcf0; font: 800 7.5px system-ui, sans-serif; pointer-events: none; }
+      .dnd-pill.show { display: block; }
+      .hint { position: absolute; bottom: 1px; width: 100%; text-align: center; color: #ffffff9c; font-size: 7px; letter-spacing: .03em; pointer-events: none; }
+
+      /* Exact 3x integer scale (32x36 viewBox -> 96x108px) for crisp razor-sharp pixel blocks */
+      svg { position: absolute; bottom: 10px; left: 26px; width: 96px; height: 108px; overflow: visible; filter: drop-shadow(0 3px 2px #0006); image-rendering: pixelated; shape-rendering: crispEdges; transform-origin: center bottom; }
+      .pet.facing-left svg { transform: scaleX(-1); }
+
+      .pet-body { transform-box: fill-box; transform-origin: center bottom; animation: idle-bob 2.2s steps(2, end) infinite; }
       .arm-left, .arm-right { transform-box: fill-box; transform-origin: center top; }
-      .arm-left { animation: flex-left 2.6s ease-in-out infinite; }
-      .arm-right { animation: flex-right 2.6s ease-in-out infinite; }
-      .sleeping .eye-open, .sleeping .brow { display: none; }
-      .sleeping .eye-sleep { display: block; }
-      .eye-sleep { display: none; }
-      .sleeping .z { animation: float-z 2s linear infinite; }
+      .leg-left, .leg-right { transform-box: fill-box; transform-origin: center top; }
+      .head-group { transform-box: fill-box; transform-origin: center bottom; }
+      .arm-left { animation: flex-left 2.2s ease-in-out infinite; }
+      .arm-right { animation: flex-right 2.2s ease-in-out infinite; }
+      .eye-open { transform-box: fill-box; transform-origin: center; animation: blink 4.4s steps(2, end) infinite; }
+      .eye-sleep, .smile-wide, .dumbbell, .bottle, .sparkles { display: none; }
       .z { opacity: 0; }
-      .cheering .arm-left { animation: raise-left .38s ease-in-out infinite alternate; }
-      .cheering .arm-right { animation: raise-right .38s ease-in-out infinite alternate; }
-      .cheering .mouth { transform-box: fill-box; transform-origin: center; transform: scaleY(1.6); }
-      .picked-up .arm-left { animation: raise-left .24s ease-in-out infinite alternate; }
-      .picked-up .arm-right { animation: raise-right .24s ease-in-out infinite alternate; }
-      .pulling-up { animation: pull-up .7s ease-in-out 5; }
-      .pulling-up .arm-left { animation: pull-left .7s ease-in-out 5; }
-      .pulling-up .arm-right { animation: pull-right .7s ease-in-out 5; }
-      @keyframes idle-bob { 50% { transform: translateY(-7px); } }
-      @keyframes sleepy-sway { 50% { transform: rotate(-2deg) translateY(3px); } }
-      @keyframes flex-left { 50% { transform: rotate(-6deg); } }
-      @keyframes flex-right { 50% { transform: rotate(6deg); } }
-      @keyframes raise-left { to { transform: rotate(-39deg) translate(-8px, -10px); } }
-      @keyframes raise-right { to { transform: rotate(39deg) translate(8px, -10px); } }
-      @keyframes cheer-hop { 50% { transform: translateY(-16px) scale(1.03); } }
-      @keyframes picked-up { to { transform: translateY(-5px) scale(.97); } }
-      @keyframes pull-up { 50% { transform: translateY(-24px); } }
-      @keyframes pull-left { 50% { transform: rotate(-48deg) translate(-5px, -13px); } }
-      @keyframes pull-right { 50% { transform: rotate(48deg) translate(5px, -13px); } }
-      @keyframes float-z { 20% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(18px, -34px); } }
+
+      .pet.sleeping .pet-body { animation: sleepy-sway 3.6s ease-in-out infinite; }
+      .pet.sleeping .eye-open, .pet.sleeping .brow { display: none; }
+      .pet.sleeping .eye-sleep { display: block; }
+      .pet.sleeping .z { animation: float-z 2s linear infinite; }
+
+      .pet.walking .pet-body { animation: walk-bob .34s steps(2, end) infinite; }
+      .pet.walking .arm-left { animation: walk-arm-l .34s steps(2, end) infinite; }
+      .pet.walking .arm-right { animation: walk-arm-r .34s steps(2, end) infinite; }
+      .pet.walking .leg-left { animation: walk-leg-l .34s steps(2, end) infinite; }
+      .pet.walking .leg-right { animation: walk-leg-r .34s steps(2, end) infinite; }
+
+      .pet.climbing .pet-body { animation: climb-bob .34s steps(2, end) infinite; }
+      .pet.climbing .arm-left { animation: climb-arm-l .34s steps(2, end) infinite; }
+      .pet.climbing .arm-right { animation: climb-arm-r .34s steps(2, end) infinite; }
+      .pet.climbing .leg-left { animation: climb-leg-l .34s steps(2, end) infinite; }
+      .pet.climbing .leg-right { animation: climb-leg-r .34s steps(2, end) infinite; }
+
+      .pet.sitting .pet-body { animation: sit-idle 2.4s ease-in-out infinite; }
+      .pet.sitting .arm-left { animation: sit-arm-l 2.4s ease-in-out infinite; }
+      .pet.sitting .arm-right { animation: sit-arm-r 2.4s ease-in-out infinite; }
+      .pet.sitting .leg-left { animation: sit-leg-l 1.6s ease-in-out infinite; }
+      .pet.sitting .leg-right { animation: sit-leg-r 1.6s ease-in-out infinite; }
+
+      .pet.flexing .pet-body { animation: chest-puff .55s steps(2, end) infinite alternate; }
+      .pet.flexing .arm-left { animation: bicep-flex-l .55s steps(2, end) infinite alternate; }
+      .pet.flexing .arm-right { animation: bicep-flex-r .55s steps(2, end) infinite alternate; }
+      .pet.flexing .mouth { display: none; }
+      .pet.flexing .smile-wide, .pet.flexing .sparkles { display: block; }
+      .pet.flexing .sparkles { animation: twinkle .55s steps(2, end) infinite; }
+
+      .pet.working-out .pet-body { animation: curl-body .52s ease-in-out infinite alternate; }
+      .pet.working-out .arm-left { animation: bicep-flex-l .52s ease-in-out infinite alternate; }
+      .pet.working-out .arm-right { animation: curl-arm .52s ease-in-out infinite alternate; }
+      .pet.working-out .dumbbell { display: block; }
+
+      .pet.hydrating .head-group { animation: sip-head 1.2s ease-in-out infinite alternate; }
+      .pet.hydrating .arm-right { animation: sip-arm 1.2s ease-in-out infinite alternate; }
+      .pet.hydrating .bottle { display: block; }
+
+      .pet.stretching .pet-body { animation: stretch-body .9s ease-in-out infinite alternate; }
+      .pet.stretching .arm-left { animation: stretch-left .9s ease-in-out infinite alternate; }
+      .pet.stretching .arm-right { animation: stretch-right .9s ease-in-out infinite alternate; }
+
+      .pet.cheering .pet-body { animation: cheer-hop .34s steps(2, end) infinite; }
+      .pet.cheering .arm-left { animation: raise-left .34s steps(2, end) infinite alternate; }
+      .pet.cheering .arm-right { animation: raise-right .34s steps(2, end) infinite alternate; }
+      .pet.cheering .mouth { display: none; }
+      .pet.cheering .smile-wide, .pet.cheering .sparkles { display: block; }
+      .pet.cheering .sparkles { animation: twinkle .34s steps(2, end) infinite; }
+
+      .pet.picked-up .pet-body { animation: picked-up .2s steps(2, end) infinite alternate; }
+      .pet.picked-up .arm-left { animation: raise-left .2s steps(2, end) infinite alternate; }
+      .pet.picked-up .arm-right { animation: raise-right .2s steps(2, end) infinite alternate; }
+      .pet.picked-up .leg-left { animation: sit-leg-l .24s ease-in-out infinite alternate; }
+      .pet.picked-up .leg-right { animation: sit-leg-r .24s ease-in-out infinite alternate; }
+
+      @keyframes idle-bob { 50% { transform: translateY(-1px); } }
+      @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+      @keyframes sleepy-sway { 50% { transform: rotate(-2deg) translateY(1px); } }
+      @keyframes flex-left { 50% { transform: rotate(-4deg); } }
+      @keyframes flex-right { 50% { transform: rotate(4deg); } }
+      @keyframes walk-bob { 50% { transform: translateY(-2px); } }
+      @keyframes walk-arm-l { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(20deg); } }
+      @keyframes walk-arm-r { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg); } }
+      @keyframes walk-leg-l { 0%, 100% { transform: rotate(18deg) translateY(-1px); } 50% { transform: rotate(-18deg); } }
+      @keyframes walk-leg-r { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(18deg) translateY(-1px); } }
+      @keyframes climb-bob { 50% { transform: translateY(-1.5px); } }
+      @keyframes climb-arm-l { 0%, 100% { transform: rotate(-55deg) translate(-2px, -4px); } 50% { transform: rotate(-10deg) translateY(-1px); } }
+      @keyframes climb-arm-r { 0%, 100% { transform: rotate(10deg) translateY(-1px); } 50% { transform: rotate(55deg) translate(2px, -4px); } }
+      @keyframes climb-leg-l { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px) rotate(-10deg); } }
+      @keyframes climb-leg-r { 0%, 100% { transform: translateY(-3px) rotate(10deg); } 50% { transform: translateY(0); } }
+      @keyframes sit-idle { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(1.5px); } }
+      @keyframes sit-arm-l { 0%, 100% { transform: rotate(9deg); } 50% { transform: rotate(14deg); } }
+      @keyframes sit-arm-r { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-14deg); } }
+      @keyframes sit-leg-l { 0%, 100% { transform: translateY(-2px) rotate(-14deg); } 50% { transform: translateY(-2px) rotate(-4deg); } }
+      @keyframes sit-leg-r { 0%, 100% { transform: translateY(-2px) rotate(4deg); } 50% { transform: translateY(-2px) rotate(14deg); } }
+      @keyframes chest-puff { to { transform: translateY(-1.5px) scale(1.04, 1.02); } }
+      @keyframes bicep-flex-l { to { transform: rotate(-48deg) translate(-2px, -5px); } }
+      @keyframes bicep-flex-r { to { transform: rotate(48deg) translate(2px, -5px); } }
+      @keyframes curl-body { to { transform: translateY(-1px); } }
+      @keyframes curl-arm { 0% { transform: rotate(6deg); } 100% { transform: rotate(68deg) translate(3px, -6px); } }
+      @keyframes sip-head { 0% { transform: rotate(0deg); } 100% { transform: rotate(-6deg) translateY(-1px); } }
+      @keyframes sip-arm { 0% { transform: rotate(12deg); } 100% { transform: rotate(86deg) translate(4px, -7px); } }
+      @keyframes stretch-body { 0% { transform: translateY(0); } 100% { transform: translateY(-2px) scaleY(1.03); } }
+      @keyframes stretch-left { 0% { transform: rotate(-28deg) translate(-2px, -4px); } 100% { transform: rotate(-64deg) translate(-4px, -8px); } }
+      @keyframes stretch-right { 0% { transform: rotate(28deg) translate(2px, -4px); } 100% { transform: rotate(64deg) translate(4px, -8px); } }
+      @keyframes raise-left { to { transform: rotate(-44deg) translate(-4px, -7px); } }
+      @keyframes raise-right { to { transform: rotate(44deg) translate(4px, -7px); } }
+      @keyframes cheer-hop { 50% { transform: translateY(-7px); } }
+      @keyframes picked-up { to { transform: translateY(-3px) scale(.97); } }
+      @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.9); } }
+      @keyframes float-z { 20% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(11px, -18px); } }
     </style>
   </head>
   <body>
     <div class="pet" id="pet">
       <div class="bubble" id="bubble" role="status"></div>
-      <div class="focus-badge" id="focus-badge" aria-live="polite"></div>
+      <div class="dnd-pill" id="dnd-pill">DND</div>
+      <div class="focus-badge" id="focus-badge" aria-live="polite">
+        <div id="focus-badge-text"></div>
+        <div class="focus-progress"><div class="focus-progress-bar" id="focus-progress-bar"></div></div>
+      </div>
       <form class="pitch" id="pitch" aria-label="Pitch an idea">
-        <label for="idea">Pitch an idea to Chimtu</label>
-        <textarea id="idea" maxlength="500" placeholder="A project, habit, or pep-talk theme..."></textarea>
-        <div class="pitch-actions"><button class="cancel" type="button" id="cancel-pitch">Cancel</button><button type="submit">Send</button></div>
+        <label for="idea">Quick note or idea</label>
+        <textarea id="idea" maxlength="500" placeholder="Jot down an idea or note..."></textarea>
+        <div class="pitch-actions">
+          <button class="cancel" type="button" id="cancel-pitch">Cancel</button>
+          <button type="submit">Save</button>
+        </div>
       </form>
-      <form class="focus-setup" id="focus-setup" aria-label="Set up a focus timer">
-        <label for="focus-apps">Which apps will you use?</label>
-        <input id="focus-apps" maxlength="250" placeholder="e.g. VS Code, Chrome" />
-        <div class="focus-actions"><button class="cancel" type="button" id="cancel-focus">Cancel</button><button type="submit">Start 25 min</button></div>
-      </form>
-      <section class="focus-breach" id="focus-breach" aria-live="assertive" aria-label="Focus breach alert">
-        <strong>Focus check</strong>
-        <p>Close the other app yourself, then return here.</p>
-        <p>Allowed: <span class="allowed-apps" id="allowed-apps">No apps specified</span></p>
-        <button type="button" id="return-focus">Return to focus</button>
-      </section>
-      <svg viewBox="0 0 32 42" shape-rendering="crispEdges" aria-label="Chimtu, a muscular pixel-art gym guy in a black vest and jeans" role="img">
-        <rect x="5" y="39" width="22" height="2" fill="#16181d" opacity=".55" />
-        <g class="arm-left" fill="#d98b58"><path d="M8 19H4v2H2v7h2v2h4v-2h2v-7H8z"/><rect x="2" y="24" width="2" height="3" fill="#efb17d"/></g>
-        <g class="arm-right" fill="#d98b58"><path d="M24 19h4v2h2v7h-2v2h-4v-2h-2v-7h2z"/><rect x="28" y="24" width="2" height="3" fill="#efb17d"/></g>
-        <path d="M9 18h14v3h2v12H7V21h2z" fill="#111317" />
-        <path d="M11 21h10v5h-2v2h-6v-2h-2z" fill="#df9560" />
-        <path d="M11 18h10v4h-2v-2h-6v2h-2z" fill="#050609" />
-        <path d="M8 32h16v6h-6v-4h-4v4H8z" fill="#405b9b" />
-        <path d="M8 38h6v2H7v-1h1zm10 0h6v1h1v1h-7z" fill="#f1f2f5" />
-        <path d="M10 7h12v10H10z" fill="#efb17d" />
-        <path d="M8 5h2V3h3V2h7v1h3v2h2v5h-3V8H10v2H7V5z" fill="#2a2020" />
-        <rect class="brow" x="12" y="10" width="3" height="1" fill="#24262b" /><rect class="brow" x="18" y="10" width="3" height="1" fill="#24262b" />
-        <g class="eye-open" fill="#24262b"><rect x="13" y="12" width="2" height="2"/><rect x="19" y="12" width="2" height="2"/></g>
-        <g class="eye-sleep" fill="#24262b"><rect x="13" y="13" width="2" height="1"/><rect x="19" y="13" width="2" height="1"/></g>
-        <rect class="mouth" x="15" y="16" width="3" height="1" fill="#24262b" />
-        <text class="z" x="25" y="11" fill="#fff" font-size="5" font-weight="bold">Z</text>
-        <text class="z" x="28" y="7" fill="#fff" font-size="4" font-weight="bold" style="animation-delay:.55s">z</text>
+      <svg viewBox="0 0 32 36" shape-rendering="crispEdges" aria-label="Chimtu, a crisp pixel-art muscular gym buddy" role="img">
+        <!-- Ground shadow -->
+        <rect x="8" y="34" width="16" height="2" fill="#11131a" opacity=".48" />
+
+        <!-- Pixel sparkles for flex & cheer -->
+        <g class="sparkles">
+          <rect x="2" y="4" width="1" height="3" fill="#ffe066" />
+          <rect x="1" y="5" width="3" height="1" fill="#ffe066" />
+          <rect x="2" y="5" width="1" height="1" fill="#ffffff" />
+          <rect x="29" y="3" width="1" height="3" fill="#ffe066" />
+          <rect x="28" y="4" width="3" height="1" fill="#ffe066" />
+          <rect x="29" y="4" width="1" height="1" fill="#ffffff" />
+          <rect x="3" y="13" width="1" height="1" fill="#ffffff" />
+          <rect x="28" y="12" width="1" height="1" fill="#ffffff" />
+        </g>
+
+        <g class="pet-body">
+          <!-- Left muscular arm (1px outline + deltoid + bicep peak + wristband + fist) -->
+          <g class="arm-left">
+            <path d="M3 15h5v10H7v1H3v-1H2v-7h1z" fill="#14151c" />
+            <rect x="4" y="16" width="4" height="2" fill="#f4b986" />
+            <rect x="3" y="17" width="4" height="3" fill="#f4b986" />
+            <rect x="3" y="20" width="4" height="3" fill="#cf7f4c" />
+            <rect x="6" y="18" width="1" height="4" fill="#8d4c2c" />
+            <rect x="3" y="23" width="4" height="1" fill="#d63d44" />
+            <rect x="3" y="24" width="4" height="1" fill="#f4b986" />
+            <rect x="5" y="24" width="2" height="1" fill="#cf7f4c" />
+          </g>
+
+          <!-- Right muscular arm (+ optional pixel dumbbell or water bottle) -->
+          <g class="arm-right">
+            <path d="M24 15h5v3h1v7h-1v1h-4v-1h-1z" fill="#14151c" />
+            <rect x="24" y="16" width="4" height="2" fill="#f4b986" />
+            <rect x="25" y="17" width="4" height="3" fill="#f4b986" />
+            <rect x="25" y="20" width="4" height="3" fill="#cf7f4c" />
+            <rect x="25" y="18" width="1" height="4" fill="#8d4c2c" />
+            <rect x="25" y="23" width="4" height="1" fill="#d63d44" />
+            <rect x="25" y="24" width="4" height="1" fill="#f4b986" />
+            <rect x="25" y="24" width="2" height="1" fill="#cf7f4c" />
+            <!-- Pixel Dumbbell -->
+            <g class="dumbbell">
+              <rect x="22" y="22" width="2" height="5" fill="#14151c" />
+              <rect x="30" y="22" width="2" height="5" fill="#14151c" />
+              <rect x="24" y="24" width="6" height="1" fill="#8592ad" />
+              <rect x="22" y="23" width="2" height="3" fill="#5e6a82" />
+              <rect x="30" y="23" width="2" height="3" fill="#5e6a82" />
+              <rect x="22" y="23" width="1" height="2" fill="#9fb0d1" />
+              <rect x="30" y="23" width="1" height="2" fill="#9fb0d1" />
+            </g>
+            <!-- Pixel Water Bottle -->
+            <g class="bottle">
+              <rect x="26" y="18" width="4" height="6" fill="#14151c" />
+              <rect x="27" y="17" width="2" height="1" fill="#f1f2f5" />
+              <rect x="27" y="19" width="2" height="4" fill="#3a92e8" />
+              <rect x="27" y="19" width="1" height="3" fill="#7bc4ff" />
+            </g>
+          </g>
+
+          <!-- Muscular torso outline & V-taper stringer tank -->
+          <path d="M9 14h14v1h2v5h-1v6H8v-6H7v-5h2z" fill="#14151c" />
+          <!-- Traps -->
+          <rect x="10" y="14" width="12" height="2" fill="#cf7f4c" />
+          <rect x="11" y="14" width="10" height="1" fill="#f4b986" />
+          <!-- Tank straps & sides -->
+          <rect x="8" y="15" width="16" height="10" fill="#1c202b" />
+          <rect x="9" y="15" width="2" height="5" fill="#32394a" />
+          <rect x="21" y="15" width="2" height="5" fill="#32394a" />
+          <!-- Defined Chest Pecs -->
+          <rect x="11" y="15" width="10" height="4" fill="#f4b986" />
+          <rect x="15" y="16" width="2" height="3" fill="#8d4c2c" />
+          <rect x="11" y="18" width="4" height="1" fill="#a65b36" />
+          <rect x="17" y="18" width="4" height="1" fill="#a65b36" />
+          <!-- Sculpted 6-Pack Abs -->
+          <rect x="12" y="19" width="8" height="6" fill="#cf7f4c" />
+          <rect x="13" y="19" width="2" height="2" fill="#f4b986" />
+          <rect x="17" y="19" width="2" height="2" fill="#f4b986" />
+          <rect x="13" y="22" width="2" height="2" fill="#f4b986" />
+          <rect x="17" y="22" width="2" height="2" fill="#f4b986" />
+          <rect x="15" y="19" width="2" height="6" fill="#8d4c2c" />
+          <rect x="12" y="21" width="8" height="1" fill="#8d4c2c" />
+          <!-- Belt -->
+          <rect x="9" y="25" width="14" height="1" fill="#14151c" />
+          <rect x="15" y="25" width="2" height="1" fill="#9fb0d1" />
+
+          <!-- Left athletic leg & red/white gym sneaker -->
+          <g class="leg-left">
+            <rect x="9" y="26" width="6" height="8" fill="#14151c" />
+            <rect x="10" y="26" width="4" height="5" fill="#395799" />
+            <rect x="10" y="26" width="2" height="4" fill="#5c82cf" />
+            <rect x="13" y="27" width="1" height="4" fill="#22345e" />
+            <rect x="9" y="31" width="5" height="2" fill="#f1f2f5" />
+            <rect x="10" y="31" width="2" height="1" fill="#d63d44" />
+            <rect x="8" y="33" width="6" height="1" fill="#14151c" />
+          </g>
+
+          <!-- Right athletic leg & red/white gym sneaker -->
+          <g class="leg-right">
+            <rect x="17" y="26" width="6" height="8" fill="#14151c" />
+            <rect x="18" y="26" width="4" height="5" fill="#395799" />
+            <rect x="19" y="26" width="2" height="4" fill="#5c82cf" />
+            <rect x="18" y="27" width="1" height="4" fill="#22345e" />
+            <rect x="18" y="31" width="5" height="2" fill="#f1f2f5" />
+            <rect x="20" y="31" width="2" height="1" fill="#d63d44" />
+            <rect x="18" y="33" width="6" height="1" fill="#14151c" />
+          </g>
+
+          <!-- Head, spiky hair, red headband & expressive pixel face -->
+          <g class="head-group">
+            <path d="M11 2h3v1h2V2h4v1h2v2h1v3h-1v5h-1v1H11v-1h-1V8H9V5h1V3h1z" fill="#14151c" />
+            <!-- Hair -->
+            <rect x="11" y="3" width="10" height="3" fill="#342529" />
+            <rect x="12" y="2" width="2" height="1" fill="#523b42" />
+            <rect x="17" y="2" width="3" height="1" fill="#523b42" />
+            <rect x="12" y="4" width="3" height="1" fill="#523b42" />
+            <rect x="17" y="4" width="3" height="1" fill="#523b42" />
+            <!-- Headband + trailing knot -->
+            <rect x="10" y="6" width="12" height="2" fill="#d63d44" />
+            <rect x="11" y="6" width="10" height="1" fill="#ff6f69" />
+            <rect x="22" y="6" width="2" height="1" fill="#14151c" />
+            <rect x="22" y="7" width="2" height="1" fill="#d63d44" />
+            <rect x="23" y="8" width="2" height="1" fill="#8c242b" />
+            <!-- Face -->
+            <rect x="11" y="8" width="10" height="5" fill="#f4b986" />
+            <rect x="11" y="12" width="10" height="1" fill="#cf7f4c" />
+            <rect x="11" y="9" width="1" height="3" fill="#cf7f4c" />
+            <rect x="20" y="9" width="1" height="3" fill="#cf7f4c" />
+            <!-- Brows & Eyes -->
+            <rect class="brow" x="12" y="9" width="3" height="1" fill="#1c1619" />
+            <rect class="brow" x="17" y="9" width="3" height="1" fill="#1c1619" />
+            <g class="eye-open">
+              <rect x="13" y="10" width="2" height="2" fill="#14151c" />
+              <rect x="18" y="10" width="2" height="2" fill="#14151c" />
+              <rect x="13" y="10" width="1" height="1" fill="#ffffff" />
+              <rect x="18" y="10" width="1" height="1" fill="#ffffff" />
+            </g>
+            <g class="eye-sleep" fill="#14151c">
+              <rect x="13" y="11" width="2" height="1" />
+              <rect x="18" y="11" width="2" height="1" />
+            </g>
+            <rect class="mouth" x="15" y="13" width="3" height="1" fill="#8d4c2c" />
+            <g class="smile-wide">
+              <rect x="14" y="12" width="5" height="1" fill="#ffffff" />
+              <rect x="15" y="13" width="3" height="1" fill="#8d4c2c" />
+            </g>
+          </g>
+
+          <!-- Pure pixel-art Zs for sleep -->
+          <g class="z" fill="#ffffff">
+            <rect x="24" y="3" width="3" height="1" />
+            <rect x="25" y="4" width="1" height="1" />
+            <rect x="24" y="5" width="3" height="1" />
+          </g>
+          <g class="z" fill="#cdd9ff" style="animation-delay:.6s">
+            <rect x="27" y="0" width="2" height="1" />
+            <rect x="27" y="1" width="2" height="1" />
+            <rect x="27" y="2" width="2" height="1" />
+          </g>
+        </g>
       </svg>
-      <div class="hint">RIGHT-CLICK CHIMTU</div>
+      <div class="hint">RIGHT-CLICK · 2× CLICK</div>
     </div>
-    <script>
-      const pet = document.getElementById('pet');
-      const bubble = document.getElementById('bubble');
-      const pitch = document.getElementById('pitch');
-      const idea = document.getElementById('idea');
-      const focusSetup = document.getElementById('focus-setup');
-      const focusApps = document.getElementById('focus-apps');
-      const focusBreach = document.getElementById('focus-breach');
-      const allowedApps = document.getElementById('allowed-apps');
-      const focusBadge = document.getElementById('focus-badge');
-      const lines = [
-        'One more rep. You have got this!', 'Small steps build strong habits.',
-        'Focus now, celebrate later.', 'Your future self is cheering.',
-        'Breathe in. Lock in. Lift on.', 'Discipline is your superpower.'
-      ];
-      let bubbleTimeout;
-      function say(message, duration = 7000) {
-        clearTimeout(bubbleTimeout);
-        bubble.textContent = message;
-        bubble.classList.add('show');
-        bubbleTimeout = setTimeout(() => bubble.classList.remove('show'), duration);
-      }
-      function motivation() { say(lines[Math.floor(Math.random() * lines.length)]); }
-      let hoverTimer;
-      async function showFocusCountdown() {
-        const status = await window.chimtu.focusStatus();
-        if (!status.active) return;
-        const minutes = Math.floor(status.remainingSeconds / 60);
-        const seconds = String(status.remainingSeconds % 60).padStart(2, '0');
-        say(`Focus remaining: ${minutes}:${seconds}`, 1600);
-      }
-      let focusBadgeTimer;
-      async function refreshFocusBadge() {
-        const status = await window.chimtu.focusStatus();
-        if (!status.active) {
-          focusBadge.classList.remove('show');
-          clearInterval(focusBadgeTimer);
-          focusBadgeTimer = undefined;
-          return;
-        }
-        const minutes = Math.floor(status.remainingSeconds / 60);
-        const seconds = String(status.remainingSeconds % 60).padStart(2, '0');
-        focusBadge.textContent = `FOCUS ${minutes}:${seconds}`;
-        focusBadge.classList.add('show');
-      }
-      function startFocusBadge() {
-        clearInterval(focusBadgeTimer);
-        refreshFocusBadge();
-        focusBadgeTimer = setInterval(refreshFocusBadge, 1000);
-      }
-      pet.addEventListener('mouseenter', () => {
-        clearInterval(hoverTimer);
-        showFocusCountdown();
-        hoverTimer = setInterval(showFocusCountdown, 1000);
-      });
-      pet.addEventListener('mouseleave', () => {
-        clearInterval(hoverTimer);
-        hoverTimer = undefined;
-      });
-      let dragging = false;
-      let dragFrame;
-      pet.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || event.target.closest('form, button, textarea, input')) return;
-        dragging = true;
-        pet.classList.add('picked-up');
-        pet.setPointerCapture(event.pointerId);
-        window.chimtu.beginPetDrag({ x: event.clientX, y: event.clientY });
-      });
-      pet.addEventListener('pointermove', () => {
-        if (!dragging || dragFrame) return;
-        dragFrame = requestAnimationFrame(() => {
-          window.chimtu.movePet();
-          dragFrame = undefined;
-        });
-      });
-      function endDrag(event) {
-        if (!dragging) return;
-        dragging = false;
-        if (dragFrame) cancelAnimationFrame(dragFrame);
-        dragFrame = undefined;
-        if (pet.hasPointerCapture(event.pointerId)) pet.releasePointerCapture(event.pointerId);
-        pet.classList.remove('picked-up');
-        window.chimtu.endPetDrag();
-      }
-      pet.addEventListener('pointerup', endDrag);
-      pet.addEventListener('pointercancel', endDrag);
-      document.getElementById('cancel-pitch').addEventListener('click', () => pitch.classList.remove('show'));
-      document.getElementById('cancel-focus').addEventListener('click', () => focusSetup.classList.remove('show'));
-      document.getElementById('return-focus').addEventListener('click', async () => {
-        focusBreach.classList.remove('show');
-        await window.chimtu.resumeFocus();
-      });
-      pitch.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const submit = pitch.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        let result;
-        try {
-          result = await window.chimtu.pitchIdea(idea.value);
-        } catch {
-          result = { ok: false, message: 'I could not submit that idea. Please try again.' };
-        } finally {
-          submit.disabled = false;
-        }
-        if (!result.ok) return say(result.message);
-        pitch.classList.remove('show');
-        idea.value = '';
-        say('Idea sent! I\'m scouting fresh inspiration.', 6000);
-      });
-      focusSetup.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const submit = focusSetup.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        try {
-          await window.chimtu.startFocusTimer(focusApps.value);
-          focusSetup.classList.remove('show');
-          focusBreach.classList.remove('show');
-          focusApps.value = '';
-        } finally {
-          submit.disabled = false;
-        }
-      });
-      document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        pitch.classList.remove('show');
-        focusSetup.classList.remove('show');
-        focusBreach.classList.remove('show');
-      });
-      setTimeout(motivation, 2500);
-      setInterval(motivation, 20 * 60 * 1000);
-      window.chimtu.onPetAction(({ event, minutes, message, apps }) => {
-        if (event === 'sleep') {
-          pet.classList.remove('cheering'); pet.classList.add('sleeping');
-          say('Zzz... recovery builds muscle.', 10000);
-        }
-        if (event === 'wake') {
-          pet.classList.remove('sleeping', 'cheering');
-          say('I\'m up! What are we building today?', 7000);
-        }
-        if (event === 'open-pitch') {
-          focusSetup.classList.remove('show');
-          pitch.classList.add('show');
-          requestAnimationFrame(() => idea.focus());
-        }
-        if (event === 'configure-focus') {
-          pitch.classList.remove('show');
-          focusSetup.classList.add('show');
-          requestAnimationFrame(() => focusApps.focus());
-        }
-        if (event === 'focus-start') {
-          pet.classList.remove('sleeping', 'cheering');
-          focusBreach.classList.remove('show');
-          startFocusBadge();
-          const plan = apps ? ` ${apps} is your focus setup.` : '';
-          say(`${minutes} minutes. Let\'s lock in!${plan}`, 7000);
-        }
-        if (event === 'focus-complete') {
-          pet.classList.remove('sleeping'); pet.classList.add('cheering');
-          refreshFocusBadge();
-          say('Focus session complete! LET\'S GO! 💪', 12000);
-          setTimeout(() => pet.classList.remove('cheering'), 12000);
-        }
-        if (event === 'stretch') say('Shoulders back — take a 30-second stretch break.', 9000);
-        if (event === 'hydrate') say('Hydration check! Take a few sips of water. 💧', 9000);
-        if (event === 'pull-up') {
-          pet.classList.remove('picked-up');
-          pet.classList.add('pulling-up');
-          say('Back to the corner — pull-up break!', 4500);
-          setTimeout(() => pet.classList.remove('pulling-up'), 3600);
-        }
-        if (event === 'focus-breach') {
-          allowedApps.textContent = apps || 'No apps specified';
-          focusBreach.classList.add('show');
-        }
-        if (event === 'cloud-status') say(message, 7000);
-      });
-    </script>
+    <script src="renderer.js"></script>
   </body>
 </html>

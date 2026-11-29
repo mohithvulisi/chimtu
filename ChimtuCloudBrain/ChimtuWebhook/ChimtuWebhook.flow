@@ -89,7 +89,7 @@
               },
               "inputMetadata": {},
               "errorState": {
-                "hasError": true
+                "hasError": false
               }
             },
             "type": "json"
@@ -216,7 +216,7 @@
         }
       },
       "inputs": {
-        "script": "const payload = JSON.parse($vars.start.output.request_body || '{}'); const body = payload.payload || {}; return { eventType: String(payload.event || 'unknown'), occurredAt: String(payload.occurredAt || new Date().toISOString()), focusMinutes: Number(body.minutes || 0), ideaText: String(body.idea || '') };"
+        "script": "const rawBody = $vars.start.output.request_body;\nlet payload = JSON.parse('{}');\nif (typeof rawBody === 'string' && rawBody.trim()) {\n  try { payload = JSON.parse(rawBody); } catch { throw new Error('Invalid JSON payload in webhook request_body.'); }\n} else if (rawBody && typeof rawBody === 'object') {\n  payload = rawBody;\n}\nconst body = payload && typeof payload.payload === 'object' && payload.payload !== null ? payload.payload : JSON.parse('{}');\nconst rawEvent = String(payload.event || '').trim();\nif (rawEvent !== 'idea-pitched' && rawEvent !== 'focus-complete') {\n  throw new Error('Unsupported or missing Chimtu event type.');\n}\nconst rawMinutes = Number(body.minutes);\nconst focusMinutes = Number.isFinite(rawMinutes) && rawMinutes >= 0 ? rawMinutes : 0;\nconst occurredAt = String(payload.occurredAt || new Date().toISOString());\nconst ideaText = String(body.idea || '').trim().slice(0, 500);\nif (rawEvent === 'idea-pitched' && !ideaText) {\n  throw new Error('Missing idea text for idea-pitched event.');\n}\nreturn { eventType: rawEvent, occurredAt, focusMinutes, ideaText };"
       }
     },
     {
@@ -306,7 +306,7 @@
       },
       "outputs": {
         "output": {
-          "type": "string",
+          "type": "object",
           "description": "The return value of the script",
           "source": "=result.response",
           "var": "output"
@@ -353,7 +353,7 @@
         }
       },
       "inputs": {
-        "script": "return \"Chimtu activity logged\";"
+        "script": "return { message: \"Chimtu activity logged\", eventType: $vars.parseEvent.output.eventType };"
       }
     },
     {
@@ -389,7 +389,7 @@
           "description": "",
           "source": {
             "type": "jsExpression",
-            "expression": "$vars.complete.output",
+            "expression": "$vars.complete.output.message",
             "fieldType": "string"
           },
           "var": "status"
@@ -528,7 +528,7 @@
               },
               "inputMetadata": {},
               "errorState": {
-                "hasError": true
+                "hasError": false
               }
             },
             "type": "json"
@@ -1048,7 +1048,7 @@
       },
       {
         "id": "complete.output",
-        "type": "string",
+        "type": "object",
         "description": "The return value of the script",
         "binding": {
           "nodeId": "complete",

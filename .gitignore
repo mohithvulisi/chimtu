@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+.codex/
+.entire/
+.aws/
+ChimtuCloudBrain/userProfile/
+*.log
+*.zip
+*.nupkg

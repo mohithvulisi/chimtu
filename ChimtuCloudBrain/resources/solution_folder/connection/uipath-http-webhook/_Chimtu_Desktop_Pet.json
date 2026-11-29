@@ -1,7 +1,7 @@
 {
   "docVersion": "1.0.0",
   "resource": {
-    "name": " Chimtu Desktop Pet",
+    "name": "Chimtu Desktop Pet",
     "kind": "connection",
     "type": "uipath-http-webhook",
     "apiVersion": "integrationservice.uipath.com/v1",
@@ -15,7 +15,7 @@
     ],
     "spec": {
       "connectorName": "HTTP Webhook",
-      "name": " Chimtu Desktop Pet",
+      "name": "Chimtu Desktop Pet",
       "authenticationType": "AuthenticateAfterDeployment",
       "connectorVersion": "1.7.0",
       "connectorKey": "uipath-http-webhook",

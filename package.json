@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "description": "A lightweight chibi gym buddy desktop pet.",
   "main": "main.js",
+  "license": "MIT",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check dashboard.js && node --check lib/chimtu-core.js",
+    "test": "node --test"
   },
   "devDependencies": {
     "electron": "^33.2.1"

@@ -1,19 +1,20 @@
 # Chimtu
 
 Chimtu is a lightweight, always-on-top Electron desktop pet: a muscular
-pixel-art gym buddy in a black vest and jeans. He keeps focus sessions playful,
-reminds you to stretch and hydrate, and can log activity and ideas to UiPath.
+pixel-art gym buddy in a black vest and jeans. He keeps focus sessions simple,
+tracks daily focus streaks, saves quick notes/ideas, and optionally logs
+activity to UiPath.
 
 ## Features
 
-- Pixel-art animated desktop companion with wake and sleep states.
-- Right-click menu for all interactions.
-- 25-minute focus timer with hover countdown and completion celebration.
-- Live focus badge and remembered desktop position between launches.
-- Stretch reminder every 45 minutes and hydration reminder every hour.
-- Quick **Pitch an idea** form for project ideas, habits, or motivation themes.
-- Optional secure UiPath webhook integration for focus completions and ideas.
-- UiPath Data Fabric activity log through the included Maestro Flow solution.
+- Crisp 3× integer-scaled pixel-art desktop companion (`148×168`) with 1-px outlines, 3-tone shading, and expressive animations: idle/blinking, walking, climbing, sitting, dumbbell curls, bicep flex, water bottle sip, overhead stretch, sleeping, and celebratory sparkles.
+- **Autonomous screen wandering & tab/window climbing:** Chimtu can stroll across your desktop, climb onto open windows/browser tabs, and sit on top of their title/tab bars (pauses automatically during Focus sessions, Sleep, or Do Not Disturb).
+- **One-click focus & break timers:** 25 min Focus, 50 min Deep Work, 5 min Break, plus Pause/Resume/Cancel and double-click quick toggle.
+- **Live progress badge & gentle chime:** Progress bar inside the badge, hover countdown, and optional Web Audio completion chime.
+- **Stats & Ideas dashboard:** Daily focus sessions, focused minutes, streak counter, configurable daily goal, and saved notes inbox with Copy, Delete, and Retry UiPath Sync.
+- **Do Not Disturb (DND) & preferences:** Silence wellness reminders and pep-talks during calls or deep work.
+- **System tray icon:** Show/hide Chimtu, control timers, toggle DND, or open Stats & Ideas even when Chimtu is behind fullscreen windows.
+- **Optional UiPath cloud sync:** Secure HTTPS webhook integration logging focus completions and ideas to UiPath Data Fabric via the included Maestro Flow solution.
 
 ## Requirements
 
@@ -21,8 +22,7 @@ reminds you to stretch and hydrate, and can log activity and ideas to UiPath.
 - npm.
 - A desktop session that can run Electron.
 
-UiPath is optional for the desktop-pet features. It is required only for cloud
-activity logging.
+UiPath is optional for all desktop-pet, timer, stats, and local note features.
 
 ## Install and run
 
@@ -33,63 +33,39 @@ npm install
 npm start
 ```
 
-Chimtu opens as a small transparent window that stays above other windows.
-
 ### Development checks
 
-The project intentionally has no build step. Before opening a pull request,
-check the Electron entry points for syntax errors:
-
 ```bash
-node --check main.js
-node --check preload.js
+npm run check
+npm test
 ```
 
 ## Using Chimtu
 
-Right-click Chimtu to open the menu:
+- **Drag** Chimtu anywhere on screen (his position is remembered on relaunch).
+- **Double-click** Chimtu to start a 25-minute focus timer, or pause/resume an active timer.
+- **Right-click** Chimtu (or use the system tray icon) for all actions:
 
 | Action | What it does |
 | --- | --- |
-| Wake Chimtu | Wakes Chimtu from sleep mode. |
-| Make him sleep | Enables the sleep animation and recovery message. |
-| Pitch an idea | Opens a short form to submit an idea. |
-| Set a 25 min focus timer | Asks for your planned focus apps, then starts a session and triggers a celebration at completion. |
-| Move to focus corner | Sends Chimtu to the bottom-right corner for a pull-up set. |
+| Start 25 min focus / 50 min deep work / 5 min break | Starts a focus or break countdown immediately. |
+| Pause / Resume / Cancel timer | Controls an active timer without losing your place. |
+| Climb to another tab/window | Sends Chimtu walking/climbing onto another visible desktop window or tab bar. |
+| Actions & Breaks | Trigger dumbbell curls, bicep flex, overhead stretch, or water bottle sip on demand. |
+| Let Chimtu wander | Enables or disables autonomous wandering and climbing. |
+| Pitch an idea... | Opens a quick form to save a note/idea locally (and sync to UiPath if configured). |
+| Stats & Ideas... | Opens the dashboard for today's focus stats, saved notes, and preferences. |
+| Do Not Disturb | Silences stretch, hydration, and pep-talk bubbles. |
+| Wake Chimtu / Make him sleep | Toggles Chimtu's sleep state. |
+| Hide / Show Chimtu | Toggles pet window visibility from the tray. |
 | Quit | Closes Chimtu. |
-
-While a focus timer is active, Chimtu shows a live countdown badge; hovering
-over him repeats the remaining time in a speech bubble. He remembers where you
-drag him when you quit and reopen the app.
 
 ## UiPath cloud brain
 
 The repository includes the `ChimtuCloudBrain` UiPath solution. Its
-`ChimtuWebhook` Flow accepts authenticated HTTP webhook events and writes them
-to the tenant-level `ChimtuActivity` Data Fabric entity.
-
-The Flow records two event types:
-
-- `idea-pitched` with the submitted `IdeaText`.
-- `focus-complete` with `FocusMinutes: 25`.
-
-The `ChimtuActivity` Data Fabric entity uses these fields:
-
-| Field | Purpose |
-| --- | --- |
-| `EventType` | `idea-pitched` or `focus-complete`. |
-| `OccurredAt` | ISO-8601 timestamp emitted by Chimtu. |
-| `FocusMinutes` | Completed focus duration; currently 25 for Pomodoro events. |
-| `IdeaText` | Text submitted through **Pitch an idea**. |
-| `Source` | Identifies the desktop app as `Chimtu Desktop Pet`. |
-
-### Configure Chimtu
-
-Create and deploy the included UiPath solution, then configure an **HTTP
-Webhook** Integration Service connection with header authentication:
-
-- Header name: `x-chimtu-key`
-- Header value: a private, randomly generated secret
+`ChimtuWebhook` Flow accepts HTTPS webhook events and writes them to the
+tenant-level `ChimtuActivity` Data Fabric entity (`idea-pitched` and
+`focus-complete`).
 
 Set the following environment variables in the same terminal used to start
 Chimtu. Do not commit secrets or add them to source files.
@@ -100,78 +76,27 @@ export UIPATH_FLOW_API_KEY='your-private-webhook-secret'
 npm start
 ```
 
-Chimtu sends an HTTPS `POST` request with this shape:
-
-```json
-{
-  "event": "idea-pitched",
-  "occurredAt": "2026-11-29T09:00:00.000Z",
-  "payload": {
-    "idea": "Build a five-minute morning workout habit"
-  }
-}
-```
-
-The request includes the `x-chimtu-key` header. If either environment variable
-is absent, Chimtu remains fully usable locally and clearly reports that cloud
-sync is not configured.
-
-The values are read only when Chimtu starts, so restart `npm start` after
-changing either environment variable.
-
-### UiPath solution layout
-
-```text
-ChimtuCloudBrain/
-├── ChimtuCloudBrain.uipx
-└── ChimtuWebhook/
-    ├── ChimtuWebhook.flow
-    ├── .flow-sdk/ChimtuWebhook.flow.ts
-    └── bindings_v2.json
-```
-
-Use the UiPath CLI or Studio Web to validate, publish, and deploy the solution.
-The included Flow has been validated with `uip maestro flow validate`.
-
-## Test checklist
-
-1. Run `npm start`.
-2. Right-click Chimtu and test Wake, Sleep, and Pitch an idea.
-3. Submit an idea; with UiPath configured, Chimtu confirms cloud sync.
-4. Start a 25-minute timer and hover over Chimtu to confirm the countdown.
-5. On completion, confirm the cheer animation and a `focus-complete` record in
-   UiPath Data Fabric.
-6. In UiPath, verify `ChimtuActivity` contains the expected event type, time,
-   source, focus minutes, or idea text.
-
-## Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| Right-click does nothing | Click the pet once, then right-click directly on the character. Restart with `npm start` if an older Chimtu window is still open. |
-| Cloud status says it is not configured | Start Chimtu from a terminal where both `UIPATH_FLOW_WEBHOOK_URL` and `UIPATH_FLOW_API_KEY` are exported. |
-| Cloud request is rejected | Confirm the UiPath webhook is deployed, the header name is `x-chimtu-key`, and the header value matches `UIPATH_FLOW_API_KEY`. |
-| No Data Fabric record appears | Check the Flow run in UiPath, confirm its Data Fabric binding targets `ChimtuActivity`, then retry with a new idea. |
-| Chimtu is hidden behind an old window | Quit all running Chimtu windows and start it once from the project directory. |
+Configure header authentication (`x-chimtu-key`) on your UiPath HTTP Webhook
+Integration Service connection to match `UIPATH_FLOW_API_KEY`.
 
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
-| `main.js` | Electron main process, menus, timers, and UiPath relay. |
-| `preload.js` | Minimal safe IPC API exposed to the renderer. |
-| `index.html` | Pixel-art character, styles, animations, and interaction UI. |
+| `main.js` | Electron main process, tray, menus, timers, and UiPath relay. |
+| `lib/chimtu-core.js` | Pure stats, settings, local notes, position, and validation helpers. |
+| `preload.js` | Minimal safe IPC API exposed to renderers. |
+| `index.html` / `renderer.js` | Floating pixel-art companion UI and interactions with CSP. |
+| `dashboard.html` / `dashboard.js` | Companion window for daily focus stats, saved notes, and preferences. |
+| `test/chimtu.test.js` | Unit tests for Electron helpers and the Flow event parser. |
 | `ChimtuCloudBrain/` | UiPath solution and Maestro Flow source. |
 | `CONTRIBUTING.md` | Contribution and verification guidance. |
-
-## Security notes
-
-- Keep `UIPATH_FLOW_API_KEY` private.
-- Use HTTPS webhook URLs only.
-- Do not commit `.env` files, access tokens, webhook URLs with embedded
-  credentials, or `node_modules`.
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull-request
 guidance.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
