@@ -13,7 +13,7 @@
 
 Chimtu is designed to be **compact, local-first, and practical**:
 
-- **Zero clutter:** A compact `148×168` transparent overlay window with a crisp **3× integer-scaled (`32×36` → `96×108px`)** pixel-art sprite so every pixel stays razor-sharp.
+- **Zero clutter:** A compact `148×168` transparent overlay window rendering an articulated **3D voxel Chimtu** via Three.js/WebGL with 4-side visibility (front chest/face, left & right walking profiles, and detailed racerback + headband knot when climbing).
 - **Alive on your desktop:** Chimtu obeys gravity on your screen floor, strolls around, long-jumps up to catch high window borders, climbs non-fullscreen window edges or fullscreen corners, hops on arrival, waits 5 seconds before leaping off with a ground-cracking thud, and cycles through curls, push-ups, shadowboxing, water sips, stretches, and sleep.
 - **Respectful during deep work:** Autonomous wandering pauses automatically when you start a Focus timer, put Chimtu to sleep, drag him, or type a note.
 - **Works 100% offline:** Focus stats, streaks, tasks/deadlines, preferences, and quick notes are stored locally on your machine. UiPath Cloud Brain sync is completely optional.
@@ -187,7 +187,8 @@ uip maestro flow validate ChimtuCloudBrain/ChimtuWebhook/ChimtuWebhook.flow --ou
 | `main.js` | Electron main process, tray, menus, timers, wandering/climbing loop, and UiPath relay. |
 | `lib/chimtu-core.js` | Pure helpers for stats, streaks, settings, local notes, local tasks/deadlines, window parsing, and perch math. |
 | `preload.js` | Minimal safe IPC API exposed via `contextBridge`. |
-| `index.html` / `renderer.js` | Floating `3×` pixel-art companion UI, animations, drag handling, and audio chime. |
+| `index.html` / `renderer.js` | Floating transparent WebGL companion UI, drag handling, task pill, and audio chime. |
+| `lib/chimtu-3d.mjs` | Articulated Three.js 3D voxel Chimtu rig, 4-side rotation, animations, and 3D ground shockwave rings. |
 | `dashboard.html` / `dashboard.js` | Companion window for daily focus stats, saved notes, and preferences. |
 | `test/chimtu.test.js` | Unit tests for core helpers and `ChimtuWebhook` payload parsing. |
 | `ChimtuCloudBrain/` | UiPath `.uipx` solution and `ChimtuWebhook` Maestro Flow. |

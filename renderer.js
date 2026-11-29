@@ -1,4 +1,5 @@
 const pet = document.getElementById('pet');
+const petCanvas = document.getElementById('pet-canvas');
 const bubble = document.getElementById('bubble');
 const pitch = document.getElementById('pitch');
 const idea = document.getElementById('idea');
@@ -65,8 +66,22 @@ let clickReactionTimer;
 let throbLaunchTimer;
 let taskPillTimer;
 let watchedTask = null;
+let chimtu3D = null;
+let currentMotionState = 'idle';
+let currentFacingLeft;
+let currentRankFlair = '';
 let lastStatus = { active: false, paused: false, kind: 'focus', task: '', remainingSeconds: 0, progress: 0 };
 let currentSettings = { pepTalksEnabled: true, dnd: false, soundEnabled: true, roamingEnabled: true };
+
+void import('./lib/chimtu-3d.mjs')
+  .then(({ createChimtu3D }) => {
+    chimtu3D = createChimtu3D(petCanvas);
+    chimtu3D.setState(currentMotionState, currentFacingLeft);
+    chimtu3D.setRankFlair(currentRankFlair);
+  })
+  .catch((err) => {
+    console.error('Failed to initialize 3D Chimtu:', err);
+  });
 
 function clearMotionClasses(keep = []) {
   for (const cls of MOTION_CLASSES) {
@@ -76,12 +91,15 @@ function clearMotionClasses(keep = []) {
 
 function setMotionState(state, facingLeft) {
   clearMotionClasses();
+  currentMotionState = state && MOTION_CLASSES.includes(state) ? state : 'idle';
   if (typeof facingLeft === 'boolean') {
+    currentFacingLeft = facingLeft;
     pet.classList.toggle('facing-left', facingLeft);
   }
-  if (state && MOTION_CLASSES.includes(state)) {
-    pet.classList.add(state);
+  if (currentMotionState !== 'idle') {
+    pet.classList.add(currentMotionState);
   }
+  chimtu3D?.setState(currentMotionState, facingLeft);
 }
 
 function defaultRestState() {
@@ -97,9 +115,11 @@ function playTimedAction(state, message, durationMs = 3400, bubbleMs = durationM
 
 function applyRankFlair(gymRank) {
   for (const cls of RANK_CLASSES) pet.classList.remove(cls);
-  if (gymRank?.flair && RANK_CLASSES.includes(gymRank.flair)) {
-    pet.classList.add(gymRank.flair);
+  currentRankFlair = gymRank?.flair && RANK_CLASSES.includes(gymRank.flair) ? gymRank.flair : '';
+  if (currentRankFlair) {
+    pet.classList.add(currentRankFlair);
   }
+  chimtu3D?.setRankFlair(currentRankFlair);
 }
 
 function say(message, duration = 6500) {
@@ -280,6 +300,12 @@ pet.addEventListener('mouseenter', () => {
 pet.addEventListener('mouseleave', () => {
   clearInterval(hoverTimer);
   hoverTimer = undefined;
+  chimtu3D?.setPointerLook(0);
+});
+
+pet.addEventListener('mousemove', (event) => {
+  const normX = (event.clientX / 148) * 2 - 1;
+  chimtu3D?.setPointerLook(normX);
 });
 
 function handlePokeReaction() {
@@ -343,6 +369,7 @@ pet.addEventListener('pointermove', (event) => {
     clickReactionTimer = undefined;
     clearMotionClasses();
     pet.classList.add('picked-up');
+    chimtu3D?.setState('picked-up');
     window.chimtu.beginPetDrag({ x: pendingDrag.x, y: pendingDrag.y });
   }
   if (!dragging || dragFrame) return;
@@ -425,6 +452,7 @@ window.chimtu.onPetAction(({ event, state, facingLeft, kind, minutes, task, mess
     if (high) {
       clearTimeout(throbLaunchTimer);
       pet.classList.add('throb-launch');
+      chimtu3D?.triggerLaunchThrob();
       throbLaunchTimer = setTimeout(() => pet.classList.remove('throb-launch'), 480);
     }
   }
