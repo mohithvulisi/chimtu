@@ -10,27 +10,48 @@ const {
   localDateKey,
   recordCompletedSession,
   computeDailyStats,
+  computeWeeklyHistory,
+  computeGymRank,
   isPositionVisible,
   validateWebhookUrl,
+  formatDurationCompact,
   buildFocusStatus,
   loadLocalIdeas,
   saveLocalIdea,
   markIdeasSynced,
   deleteLocalIdea,
   parseWmctrlWindows,
+  getFloorY,
+  isWindowFullscreen,
   computePerchForWindow,
+  computeEdgeClimbPlan,
+  computeBoxJumpPlan,
+  buildEdgeDescendWaypoints,
   pickWanderTarget,
-  buildMovementWaypoints
+  evaluatePerchedWindow,
+  buildMovementWaypoints,
+  parseTaskDueMs,
+  formatTimeRemaining,
+  computeTaskTimeRemaining,
+  evaluateTaskReminder,
+  resolveClockTimeTarget,
+  getTasksSnapshot,
+  addLocalTask,
+  completeLocalTask,
+  pinLocalTask,
+  setLocalTaskDeadline
 } = require('../lib/chimtu-core');
 
 test('normalizeSettings clamps goal and preserves defaults', () => {
   assert.deepEqual(normalizeSettings(), DEFAULT_SETTINGS);
-  assert.deepEqual(normalizeSettings({ dailyGoalSessions: 50, dnd: true, soundEnabled: false, roamingEnabled: false }), {
+  assert.deepEqual(normalizeSettings({ dailyGoalSessions: 50, dnd: true, soundEnabled: false, roamingEnabled: false, autoCycleBreak: true, taskReminders: false }), {
     dailyGoalSessions: 20,
     soundEnabled: false,
     wellnessReminders: true,
     pepTalksEnabled: true,
     roamingEnabled: false,
+    autoCycleBreak: true,
+    taskReminders: false,
     dnd: true
   });
   assert.equal(normalizeSettings({ dailyGoalSessions: -3 }).dailyGoalSessions, 1);
@@ -201,4 +222,213 @@ test('ChimtuWebhook parseEvent script handles 25m/50m focus and ideas and reject
   assert.throws(() => runParse('{bad json'), /Invalid JSON payload/);
   assert.throws(() => runParse(JSON.stringify({ event: 'other' })), /Unsupported or missing/);
   assert.throws(() => runParse(JSON.stringify({ event: 'idea-pitched', payload: {} })), /Missing idea text/);
+});
+
+test('computeWeeklyHistory and computeGymRank summarize trailing 7 days and progression tiers', () => {
+  const day1 = new Date(2026, 10, 27, 10, 0, 0);
+  const day3 = new Date(2026, 10, 29, 12, 0, 0);
+  let stats = recordCompletedSession({ days: {} }, 25, day1);
+  stats = recordCompletedSession(stats, 50, day3);
+
+  const history = computeWeeklyHistory(stats, 7, day3);
+  assert.equal(history.length, 7);
+  assert.equal(history[6].key, '2026-11-29');
+  assert.equal(history[6].minutes, 50);
+  assert.equal(history[4].minutes, 25);
+
+  const warmup = computeGymRank({ totalSessions: 0, streakDays: 0, todaySessions: 0, dailyGoalSessions: 4 });
+  assert.equal(warmup.tier, 'warmup');
+  assert.equal(warmup.flair, '');
+
+  const beast = computeGymRank({ totalSessions: 10, streakDays: 3, todaySessions: 4, dailyGoalSessions: 4 });
+  assert.equal(beast.tier, 'beast');
+  assert.equal(beast.flair, 'rank-champ');
+});
+
+test('evaluatePerchedWindow tracks moved windows and detects closed windows', () => {
+  const workArea = { x: 0, y: 28, width: 1920, height: 1052 };
+  const perched = { id: '0x1', title: 'Chrome', x: 200, y: 260, width: 1000, height: 600 };
+  const petPos = { x: 400, y: 260 - WINDOW_SIZE.height + 16 };
+
+  const shifted = evaluatePerchedWindow(
+    perched,
+    [{ ...perched, x: 260, y: 300 }],
+    workArea,
+    petPos,
+    WINDOW_SIZE
+  );
+  assert.equal(shifted.valid, true);
+  assert.equal(shifted.moved, true);
+  assert.equal(shifted.nextPos.x, 460);
+  assert.equal(shifted.nextPos.y, 300 - WINDOW_SIZE.height + 16);
+
+  const closed = evaluatePerchedWindow(perched, [], workArea, petPos, WINDOW_SIZE);
+  assert.equal(closed.valid, false);
+  assert.equal(closed.reason, 'closed');
+});
+
+test('formatDurationCompact and buildFocusStatus include task label', () => {
+  assert.equal(formatDurationCompact(125), '2:05');
+  const status = buildFocusStatus({
+    kind: 'focus',
+    task: 'Refactor API',
+    totalMs: 25 * 60 * 1000,
+    endAt: 2_000_000,
+    pausedRemainingMs: null
+  }, 1_500_000);
+  assert.equal(status.task, 'Refactor API');
+});
+
+test('edge climbing traces window edges for normal windows and corners for fullscreen windows', () => {
+  const workArea = { x: 0, y: 28, width: 1920, height: 1052 };
+  const floorY = getFloorY(workArea, WINDOW_SIZE);
+
+  const normalWin = { id: '0x1', desktop: 0, x: 300, y: 260, width: 800, height: 500, frameTop: 32, title: 'Terminal' };
+  assert.equal(isWindowFullscreen(normalWin, workArea), false);
+
+  const highPlan = computeEdgeClimbPlan(normalWin, { x: 100, y: floorY }, workArea, WINDOW_SIZE, () => 0.2);
+  assert.equal(highPlan.mode, 'perch');
+  assert.equal(highPlan.y, 260 - 32 - WINDOW_SIZE.height + 16);
+  assert.deepEqual(
+    highPlan.waypoints.map((w) => w.animation),
+    ['walking', 'long-jump', 'climbing', 'walking']
+  );
+
+  const groundedWin = { id: '0x3', desktop: 0, x: 300, y: 360, width: 800, height: 700, frameTop: 32, title: 'Editor' };
+  const groundPlan = computeEdgeClimbPlan(groundedWin, { x: 100, y: floorY }, workArea, WINDOW_SIZE, () => 0.2);
+  assert.deepEqual(
+    groundPlan.waypoints.map((w) => w.animation),
+    ['walking', 'climbing', 'walking']
+  );
+
+  const descend = buildEdgeDescendWaypoints({ x: highPlan.x, y: highPlan.y }, normalWin, workArea, WINDOW_SIZE);
+  assert.equal(descend[descend.length - 1].animation, 'climbing');
+  assert.equal(descend[descend.length - 1].y, floorY);
+
+  const fullWin = { id: '0x2', desktop: 0, x: 0, y: 28, width: 1920, height: 1052, title: 'Browser', isFullscreen: true };
+  assert.equal(isWindowFullscreen(fullWin, workArea), true);
+
+  // When both a non-fullscreen window and a fullscreen window exist, and the non-fullscreen window is on top, pickWanderTarget prioritizes it.
+  const prioritized = pickWanderTarget({
+    currentPos: { x: 100, y: floorY },
+    windows: [fullWin, normalWin],
+    workArea,
+    windowSize: WINDOW_SIZE,
+    rng: () => 0.1
+  });
+  assert.equal(prioritized.mode, 'perch');
+  assert.equal(prioritized.title, 'Terminal');
+
+  // When the fullscreen window is active / stacked on top of the non-fullscreen window, Chimtu climbs the fullscreen corners.
+  const fullscreenTop = pickWanderTarget({
+    currentPos: { x: 100, y: floorY },
+    windows: [
+      { ...normalWin, stackOrder: 0, isActive: false },
+      { ...fullWin, stackOrder: 1, isActive: true }
+    ],
+    workArea,
+    windowSize: WINDOW_SIZE,
+    rng: () => 0.1
+  });
+  assert.equal(fullscreenTop.mode, 'corner');
+  assert.equal(fullscreenTop.title, 'Browser');
+
+  const cornerPlan = computeEdgeClimbPlan(fullWin, { x: 100, y: floorY }, workArea, WINDOW_SIZE, () => 0.1);
+  assert.equal(cornerPlan.mode, 'corner');
+  assert.equal(cornerPlan.cornerSide, 'left');
+  assert.equal(cornerPlan.x, workArea.x + 4);
+  assert.equal(cornerPlan.waypoints[cornerPlan.waypoints.length - 1].animation, 'climbing');
+
+  const cornerCheck = evaluatePerchedWindow(fullWin, [fullWin], workArea, { x: cornerPlan.x, y: cornerPlan.y }, WINDOW_SIZE);
+  assert.equal(cornerCheck.valid, true);
+  assert.equal(cornerCheck.nextPos.x, workArea.x + 4);
+});
+
+test('computeBoxJumpPlan jumps higher onto taller boxes and across to adjacent boxes', () => {
+  const workArea = { x: 0, y: 28, width: 1920, height: 1052 };
+  const lowBox = { id: '0x1', x: 100, y: 520, width: 500, height: 320, frameTop: 32, title: 'Low Box' };
+  const highBox = { id: '0x2', x: 740, y: 220, width: 500, height: 380, frameTop: 32, title: 'High Box' };
+  const sideBox = { id: '0x3', x: 760, y: 520, width: 500, height: 320, frameTop: 32, title: 'Side Box' };
+
+  const curOnLow = { x: 240, y: 520 - 32 - WINDOW_SIZE.height + 16 };
+  const climbHigher = computeBoxJumpPlan(highBox, curOnLow, workArea, WINDOW_SIZE, () => 0.2);
+  assert.equal(climbHigher.mode, 'perch');
+  assert.equal(climbHigher.waypoints[0].animation, 'long-jump');
+  assert.ok(climbHigher.waypoints.some((w) => w.animation === 'climbing'));
+
+  const boxToBox = computeBoxJumpPlan(sideBox, curOnLow, workArea, WINDOW_SIZE, () => 0.2);
+  assert.equal(boxToBox.mode, 'perch');
+  assert.deepEqual(boxToBox.waypoints.map((w) => w.animation), ['long-jump']);
+
+  const picked = pickWanderTarget({
+    currentPos: curOnLow,
+    windows: [lowBox, highBox],
+    workArea,
+    windowSize: WINDOW_SIZE,
+    perchedWin: lowBox,
+    rng: () => 0.1
+  });
+  assert.equal(picked.title, 'High Box');
+});
+
+test('task time remaining and reminder thresholds alert once per tier', () => {
+  const now = new Date(2026, 10, 29, 14, 0, 0).getTime();
+  const dateOnlyDue = { id: 't1', title: 'Write docs', due: '2026-11-29T00:00:00.000Z' };
+  const eod = new Date(2026, 10, 29, 23, 59, 59, 999).getTime();
+  assert.equal(parseTaskDueMs(dateOnlyDue), eod);
+
+  const soonTask = { id: 't2', title: 'Ship build', targetAt: new Date(now + 12 * 60 * 1000).toISOString() };
+  const timing = computeTaskTimeRemaining(soonTask, now);
+  assert.equal(timing.hasDue, true);
+  assert.equal(timing.urgent, true);
+  assert.equal(timing.overdue, false);
+  assert.equal(timing.label, '12m left');
+  assert.equal(formatTimeRemaining(-10 * 60 * 1000), 'Overdue 10m');
+
+  const firstAlert = evaluateTaskReminder(soonTask, {}, now);
+  assert.equal(firstAlert.tier, '15m');
+  assert.match(firstAlert.message, /12m left/);
+
+  const repeated = evaluateTaskReminder(soonTask, firstAlert.nextState, now + 60_000);
+  assert.equal(repeated, null);
+
+  const fiveMinAlert = evaluateTaskReminder(soonTask, firstAlert.nextState, now + 8 * 60 * 1000);
+  assert.equal(fiveMinAlert.tier, '5m');
+});
+
+test('local task store supports adding, pinning, updating deadlines, and completing tasks', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chimtu-local-tasks-'));
+  try {
+    const storeFile = path.join(dir, 'chimtu-tasks.json');
+    const now = new Date(2026, 10, 29, 15, 0, 0).getTime();
+
+    let snap = addLocalTask(storeFile, { title: 'Finish slide deck', minutesFromNow: 30 }, now);
+    assert.equal(snap.tasks.length, 1);
+    assert.equal(snap.tasks[0].pinned, true);
+    assert.equal(snap.watchedTask.title, 'Finish slide deck');
+    assert.equal(snap.watchedTask.timing.urgent, true);
+
+    snap = addLocalTask(storeFile, { title: 'Review PR', minutesFromNow: 90 }, now);
+    assert.equal(snap.tasks.length, 2);
+    const secondId = snap.tasks[1].id;
+
+    snap = pinLocalTask(storeFile, secondId, now);
+    assert.equal(snap.watchedTask.id, secondId);
+
+    snap = setLocalTaskDeadline(storeFile, secondId, new Date(now + 10 * 60 * 1000).toISOString(), now);
+    assert.equal(snap.watchedTask.timing.label, '10m left');
+
+    const sameDayTarget = resolveClockTimeTarget('16:30', now);
+    assert.equal(new Date(sameDayTarget).getDate(), 29);
+    assert.equal(new Date(sameDayTarget).getHours(), 16);
+
+    const nextDayTarget = resolveClockTimeTarget('14:00', now);
+    assert.equal(new Date(nextDayTarget).getDate(), 30);
+
+    snap = completeLocalTask(storeFile, secondId, now);
+    assert.equal(snap.tasks.length, 1);
+    assert.equal(getTasksSnapshot(storeFile, now).watchedTask.title, 'Finish slide deck');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

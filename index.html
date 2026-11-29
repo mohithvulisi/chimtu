@@ -22,21 +22,39 @@
       .pitch-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
       .pitch button { border: 1px solid #14151c; border-radius: 5px; background: #5364a5; color: white; padding: 3px 7px; font: 700 9.5px system-ui, sans-serif; cursor: pointer; }
       .pitch button.cancel { background: #fffdf5; color: #1c1e26; }
-      .focus-badge { position: absolute; z-index: 3; right: 4px; bottom: 15px; min-width: 64px; display: none; padding: 3px 5px 4px; border: 1px solid #aebcf6; border-radius: 6px; background: #202a51eb; color: #fff; font: 800 8.5px system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: none; }
+      .focus-badge { position: absolute; z-index: 3; right: 4px; bottom: 15px; min-width: 64px; max-width: 96px; display: none; padding: 3px 5px 4px; border: 1px solid #aebcf6; border-radius: 6px; background: #202a51eb; color: #fff; font: 800 8.5px system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: none; }
       .focus-badge.show { display: block; }
       .focus-badge.break { border-color: #7ee3b8; background: #144134eb; }
       .focus-badge.paused { border-color: #f3ca7a; background: #4a3712eb; }
+      .focus-task { display: none; margin-top: 1px; font-size: 7.5px; font-weight: 700; color: #dbe4ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .focus-task.show { display: block; }
       .focus-progress { width: 100%; height: 2.5px; margin-top: 2px; border-radius: 99px; background: #ffffff30; overflow: hidden; }
       .focus-progress-bar { height: 100%; width: 0%; background: #9db2ff; transition: width .35s linear; }
       .focus-badge.break .focus-progress-bar { background: #6ee7b7; }
       .focus-badge.paused .focus-progress-bar { background: #fbbf24; }
-      .dnd-pill { position: absolute; z-index: 3; left: 5px; bottom: 15px; display: none; padding: 2px 4px; border: 1px solid #8a93ab; border-radius: 5px; background: #1c202de6; color: #d6dcf0; font: 800 7.5px system-ui, sans-serif; pointer-events: none; }
+      .dnd-pill { position: absolute; z-index: 3; left: 4px; bottom: 15px; display: none; padding: 2px 4px; border: 1px solid #8a93ab; border-radius: 5px; background: #1c202de6; color: #d6dcf0; font: 800 7.5px system-ui, sans-serif; pointer-events: none; }
       .dnd-pill.show { display: block; }
-      .hint { position: absolute; bottom: 1px; width: 100%; text-align: center; color: #ffffff9c; font-size: 7px; letter-spacing: .03em; pointer-events: none; }
+      .task-pill { position: absolute; z-index: 4; right: 4px; bottom: 15px; max-width: 112px; display: none; padding: 3px 5px; border: 1px solid #7fb4ff; border-radius: 6px; background: #18253ceb; color: #eef4ff; font: 700 8px/1.2 system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: auto; cursor: default; }
+      .task-pill.show { display: block; }
+      .task-pill.urgent { border-color: #f6cf78; background: #3b2d12eb; color: #ffe8ad; animation: pill-throb 1.4s ease-in-out infinite; }
+      .task-pill.overdue { border-color: #f87171; background: #45161eeb; color: #ffd7dd; animation: pill-throb .9s ease-in-out infinite; }
+      .task-pill-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .task-pill-time { font-weight: 800; font-size: 7.5px; opacity: .92; }
+      .task-pill-actions { display: none; gap: 3px; margin-top: 3px; }
+      .task-pill:hover .task-pill-actions, .task-pill.urgent .task-pill-actions, .task-pill.overdue .task-pill-actions { display: flex; }
+      .task-pill-btn { border: 1px solid #ffffff44; border-radius: 4px; background: #ffffff1f; color: inherit; padding: 1px 4px; font: 800 7.5px system-ui, sans-serif; cursor: pointer; line-height: 1.2; }
+      .task-pill-btn:hover { background: #ffffff38; }
+      .hint { position: absolute; bottom: 1px; width: 100%; text-align: center; color: #ffffffb8; font-size: 7px; letter-spacing: .03em; pointer-events: none; opacity: 0; transition: opacity .18s ease; }
+      .pet:hover .hint { opacity: 1; }
 
       /* Exact 3x integer scale (32x36 viewBox -> 96x108px) for crisp razor-sharp pixel blocks */
       svg { position: absolute; bottom: 10px; left: 26px; width: 96px; height: 108px; overflow: visible; filter: drop-shadow(0 3px 2px #0006); image-rendering: pixelated; shape-rendering: crispEdges; transform-origin: center bottom; }
       .pet.facing-left svg { transform: scaleX(-1); }
+      .pet.focused svg { filter: drop-shadow(0 0 4px #7894ffaa) drop-shadow(0 3px 2px #0006); }
+      .pet.rank-gold .headband-main, .pet.rank-champ .headband-main { fill: #eab308; }
+      .pet.rank-gold .headband-hi, .pet.rank-champ .headband-hi { fill: #fef08a; }
+      .pet.rank-gold .headband-knot, .pet.rank-champ .headband-knot { fill: #a16207; }
+      .pet.rank-champ .belt-buckle { fill: #ffe066; }
 
       .pet-body { transform-box: fill-box; transform-origin: center bottom; animation: idle-bob 2.2s steps(2, end) infinite; }
       .arm-left, .arm-right { transform-box: fill-box; transform-origin: center top; }
@@ -45,7 +63,7 @@
       .arm-left { animation: flex-left 2.2s ease-in-out infinite; }
       .arm-right { animation: flex-right 2.2s ease-in-out infinite; }
       .eye-open { transform-box: fill-box; transform-origin: center; animation: blink 4.4s steps(2, end) infinite; }
-      .eye-sleep, .smile-wide, .dumbbell, .bottle, .sparkles { display: none; }
+      .eye-sleep, .smile-wide, .dumbbell, .bottle, .sparkles, .ground-cracks { display: none; }
       .z { opacity: 0; }
 
       .pet.sleeping .pet-body { animation: sleepy-sway 3.6s ease-in-out infinite; }
@@ -104,6 +122,48 @@
       .pet.picked-up .leg-left { animation: sit-leg-l .24s ease-in-out infinite alternate; }
       .pet.picked-up .leg-right { animation: sit-leg-r .24s ease-in-out infinite alternate; }
 
+      .pet.focused .pet-body { animation: focus-breath 1.8s ease-in-out infinite; }
+      .pet.focused .brow { transform: translateY(1px); }
+      .pet.focused .arm-left { animation: focus-arm-l 1.8s ease-in-out infinite; }
+      .pet.focused .arm-right { animation: focus-arm-r 1.8s ease-in-out infinite; }
+
+      .pet.pushups .pet-body { animation: pushup-body .52s ease-in-out infinite alternate; }
+      .pet.pushups .arm-left { animation: pushup-arm-l .52s ease-in-out infinite alternate; }
+      .pet.pushups .arm-right { animation: pushup-arm-r .52s ease-in-out infinite alternate; }
+
+      .pet.shadowbox .pet-body { animation: box-bob .28s steps(2, end) infinite; }
+      .pet.shadowbox .arm-left { animation: jab-left .28s steps(2, end) infinite; }
+      .pet.shadowbox .arm-right { animation: jab-right .28s steps(2, end) infinite; }
+      .pet.shadowbox .brow { transform: translateY(1px); }
+
+      .pet.dropping .pet-body { animation: picked-up .18s steps(2, end) infinite alternate; }
+      .pet.dropping .arm-left { animation: raise-left .18s steps(2, end) infinite alternate; }
+      .pet.dropping .arm-right { animation: raise-right .18s steps(2, end) infinite alternate; }
+      .pet.dropping .leg-left { animation: sit-leg-l .18s ease-in-out infinite alternate; }
+      .pet.dropping .leg-right { animation: sit-leg-r .18s ease-in-out infinite alternate; }
+
+      .pet.jumping .pet-body { animation: jump-pop .26s ease-out infinite alternate; }
+      .pet.jumping .arm-left { animation: raise-left .2s ease-out forwards; }
+      .pet.jumping .arm-right { animation: raise-right .2s ease-out forwards; }
+      .pet.jumping .leg-left { animation: jump-leg .26s ease-out infinite alternate; }
+      .pet.jumping .leg-right { animation: jump-leg .26s ease-out infinite alternate; }
+      .pet.jumping .mouth { display: none; }
+      .pet.jumping .smile-wide { display: block; }
+
+      .pet.corner-cling .pet-body { animation: sit-idle 2.2s ease-in-out infinite; }
+      .pet.corner-cling .arm-left { animation: sit-arm-l 2.2s ease-in-out infinite; }
+      .pet.corner-cling .arm-right { animation: corner-grip 2.2s ease-in-out infinite; }
+      .pet.corner-cling .leg-left { animation: sit-leg-l 1.5s ease-in-out infinite; }
+      .pet.corner-cling .leg-right { animation: sit-leg-r 1.5s ease-in-out infinite; }
+
+      .pet.thud .pet-body { animation: thud-squash .82s cubic-bezier(.22, 1.2, .36, 1) forwards; }
+      .pet.thud .arm-left { animation: raise-left .28s ease-out 1; }
+      .pet.thud .arm-right { animation: raise-right .28s ease-out 1; }
+      .pet.thud .ground-cracks { display: block; animation: ground-throb 1.5s ease-in-out forwards; }
+      .pet.thud .throb-ring { animation: throb-ring-pulse .5s ease-in-out 3; }
+
+      .pet.throb-launch .ground-cracks { display: block; animation: throb-ring-pulse .45s ease-out 1 forwards; }
+
       @keyframes idle-bob { 50% { transform: translateY(-1px); } }
       @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
       @keyframes sleepy-sway { 50% { transform: rotate(-2deg) translateY(1px); } }
@@ -138,6 +198,43 @@
       @keyframes raise-right { to { transform: rotate(44deg) translate(4px, -7px); } }
       @keyframes cheer-hop { 50% { transform: translateY(-7px); } }
       @keyframes picked-up { to { transform: translateY(-3px) scale(.97); } }
+      @keyframes focus-breath { 50% { transform: translateY(-1px) scale(1.01); } }
+      @keyframes focus-arm-l { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(-14deg); } }
+      @keyframes focus-arm-r { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(14deg); } }
+      @keyframes pushup-body { 0% { transform: translateY(6px) scaleY(.92); } 100% { transform: translateY(11px) scaleY(.82); } }
+      @keyframes pushup-arm-l { 0% { transform: rotate(22deg) translateY(2px); } 100% { transform: rotate(42deg) translate(-2px, 3px); } }
+      @keyframes pushup-arm-r { 0% { transform: rotate(-22deg) translateY(2px); } 100% { transform: rotate(-42deg) translate(2px, 3px); } }
+      @keyframes box-bob { 50% { transform: translateY(-2px) rotate(-2deg); } }
+      @keyframes jab-left { 0%, 100% { transform: rotate(-18deg) translate(0, 0); } 50% { transform: rotate(-72deg) translate(-5px, -3px); } }
+      @keyframes jab-right { 0%, 100% { transform: rotate(72deg) translate(5px, -3px); } 50% { transform: rotate(18deg) translate(0, 0); } }
+      @keyframes jump-pop { 0% { transform: translateY(1px) scale(1.06, 0.92); } 100% { transform: translateY(-4px) scale(0.96, 1.05); } }
+      @keyframes jump-leg { 0% { transform: rotate(-10deg); } 100% { transform: rotate(16deg) translateY(-2px); } }
+      @keyframes corner-grip { 0%, 100% { transform: rotate(54deg) translate(2px, -5px); } 50% { transform: rotate(48deg) translate(2px, -4px); } }
+      @keyframes thud-squash {
+        0% { transform: translateY(-6px) scale(0.92, 1.08); }
+        25% { transform: translateY(4px) scale(1.2, 0.74); }
+        48% { transform: translateY(-2px) scale(0.96, 1.04); }
+        68% { transform: translateY(2px) scale(1.08, 0.9); }
+        84% { transform: translateY(-1px) scale(0.98, 1.02); }
+        100% { transform: translateY(0) scale(1, 1); }
+      }
+      @keyframes ground-throb {
+        0% { opacity: 1; transform: scale(0.5, 0.8); }
+        20% { opacity: 1; transform: scale(1.12, 1.2); }
+        40% { opacity: 0.55; transform: scale(0.94, 0.92); }
+        60% { opacity: 1; transform: scale(1.1, 1.15); }
+        80% { opacity: 0.45; transform: scale(0.96, 0.95); }
+        100% { opacity: 0.85; transform: scale(1, 1); }
+      }
+      @keyframes throb-ring-pulse {
+        0% { opacity: 0.95; transform: scaleX(0.55); }
+        55% { opacity: 1; transform: scaleX(1.18); }
+        100% { opacity: 0.25; transform: scaleX(1); }
+      }
+      @keyframes pill-throb {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.04); }
+      }
       @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.9); } }
       @keyframes float-z { 20% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(11px, -18px); } }
     </style>
@@ -146,8 +243,17 @@
     <div class="pet" id="pet">
       <div class="bubble" id="bubble" role="status"></div>
       <div class="dnd-pill" id="dnd-pill">DND</div>
+      <div class="task-pill" id="task-pill" aria-live="polite">
+        <div class="task-pill-title" id="task-pill-title"></div>
+        <div class="task-pill-time" id="task-pill-time"></div>
+        <div class="task-pill-actions">
+          <button type="button" class="task-pill-btn" id="task-snooze" title="Snooze 5m">+5m</button>
+          <button type="button" class="task-pill-btn" id="task-done" title="Mark task complete">Done</button>
+        </div>
+      </div>
       <div class="focus-badge" id="focus-badge" aria-live="polite">
         <div id="focus-badge-text"></div>
+        <div class="focus-task" id="focus-task"></div>
         <div class="focus-progress"><div class="focus-progress-bar" id="focus-progress-bar"></div></div>
       </div>
       <form class="pitch" id="pitch" aria-label="Pitch an idea">
@@ -161,6 +267,25 @@
       <svg viewBox="0 0 32 36" shape-rendering="crispEdges" aria-label="Chimtu, a crisp pixel-art muscular gym buddy" role="img">
         <!-- Ground shadow -->
         <rect x="8" y="34" width="16" height="2" fill="#11131a" opacity=".48" />
+
+        <!-- Ground-cracking & throbbing shockwave on high jump/landing -->
+        <g class="ground-cracks" transform-origin="16 35">
+          <rect class="throb-ring" x="1" y="34" width="30" height="2" fill="#ffe066" opacity=".45" />
+          <rect class="throb-ring" x="3" y="33" width="26" height="1" fill="#9fb0d1" opacity=".55" />
+          <rect x="2" y="34" width="28" height="2" fill="#14151c" opacity=".75" />
+          <rect x="0" y="33" width="4" height="1" fill="#f1f2f5" />
+          <rect x="28" y="33" width="4" height="1" fill="#f1f2f5" />
+          <rect x="4" y="34" width="3" height="1" fill="#9fb0d1" />
+          <rect x="25" y="34" width="3" height="1" fill="#9fb0d1" />
+          <rect x="7" y="35" width="4" height="1" fill="#ffe066" />
+          <rect x="21" y="35" width="4" height="1" fill="#ffe066" />
+          <rect x="11" y="34" width="2" height="2" fill="#14151c" />
+          <rect x="19" y="34" width="2" height="2" fill="#14151c" />
+          <rect x="3" y="31" width="1" height="1" fill="#cbd5e1" />
+          <rect x="28" y="30" width="1" height="1" fill="#cbd5e1" />
+          <rect x="6" y="30" width="1" height="1" fill="#ffe066" />
+          <rect x="25" y="31" width="1" height="1" fill="#ffe066" />
+        </g>
 
         <!-- Pixel sparkles for flex & cheer -->
         <g class="sparkles">
@@ -240,7 +365,7 @@
           <rect x="12" y="21" width="8" height="1" fill="#8d4c2c" />
           <!-- Belt -->
           <rect x="9" y="25" width="14" height="1" fill="#14151c" />
-          <rect x="15" y="25" width="2" height="1" fill="#9fb0d1" />
+          <rect class="belt-buckle" x="15" y="25" width="2" height="1" fill="#9fb0d1" />
 
           <!-- Left athletic leg & red/white gym sneaker -->
           <g class="leg-left">
@@ -274,11 +399,11 @@
             <rect x="12" y="4" width="3" height="1" fill="#523b42" />
             <rect x="17" y="4" width="3" height="1" fill="#523b42" />
             <!-- Headband + trailing knot -->
-            <rect x="10" y="6" width="12" height="2" fill="#d63d44" />
-            <rect x="11" y="6" width="10" height="1" fill="#ff6f69" />
+            <rect class="headband-main" x="10" y="6" width="12" height="2" fill="#d63d44" />
+            <rect class="headband-hi" x="11" y="6" width="10" height="1" fill="#ff6f69" />
             <rect x="22" y="6" width="2" height="1" fill="#14151c" />
-            <rect x="22" y="7" width="2" height="1" fill="#d63d44" />
-            <rect x="23" y="8" width="2" height="1" fill="#8c242b" />
+            <rect class="headband-main" x="22" y="7" width="2" height="1" fill="#d63d44" />
+            <rect class="headband-knot" x="23" y="8" width="2" height="1" fill="#8c242b" />
             <!-- Face -->
             <rect x="11" y="8" width="10" height="5" fill="#f4b986" />
             <rect x="11" y="12" width="10" height="1" fill="#cf7f4c" />

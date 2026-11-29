@@ -14,9 +14,9 @@
 Chimtu is designed to be **compact, local-first, and practical**:
 
 - **Zero clutter:** A compact `148×168` transparent overlay window with a crisp **3× integer-scaled (`32×36` → `96×108px`)** pixel-art sprite so every pixel stays razor-sharp.
-- **Alive on your desktop:** Chimtu strolls across your screen, climbs onto non-minimized desktop windows/tabs, sits on top of title bars, pumps dumbbell curls, takes water sips, stretches, flexes, and sleeps.
-- **Respectful during deep work:** Autonomous wandering pauses automatically when you start a Focus timer, turn on Do Not Disturb, put Chimtu to sleep, drag him, or type a note.
-- **Works 100% offline:** Focus stats, streaks, preferences, and quick notes are stored locally on your machine. UiPath Cloud Brain sync is completely optional.
+- **Alive on your desktop:** Chimtu obeys gravity on your screen floor, strolls around, long-jumps up to catch high window borders, climbs non-fullscreen window edges or fullscreen corners, hops on arrival, waits 5 seconds before leaping off with a ground-cracking thud, and cycles through curls, push-ups, shadowboxing, water sips, stretches, and sleep.
+- **Respectful during deep work:** Autonomous wandering pauses automatically when you start a Focus timer, put Chimtu to sleep, drag him, or type a note.
+- **Works 100% offline:** Focus stats, streaks, tasks/deadlines, preferences, and quick notes are stored locally on your machine. UiPath Cloud Brain sync is completely optional.
 
 ---
 
@@ -26,11 +26,16 @@ Chimtu is designed to be **compact, local-first, and practical**:
 | Animation / State | Trigger |
 | --- | --- |
 | **Idle & Blinking** | Default standing state with subtle breathing and eye blinks. |
-| **Walking (`walking`)** | Strolling horizontally across the desktop or along the bottom edge (flips left/right automatically). |
-| **Climbing (`climbing`)** | Scaling up or down onto open windows and browser tab bars. |
-| **Sitting (`sitting`)** | Perching on top of a window's title/tab bar with gentle leg swings. |
+| **Walking (`walking`)** | Strolling horizontally along the screen floor or top window edge (flips left/right automatically). |
+| **Long Jump (`long-jump` / `jumping`)** | Parabolic leap from the floor to catch the bottom corner of elevated windows, plus an arrival hop after climbing. |
+| **Climbing (`climbing`)** | Scaling straight up or down window edges (or screen corners on fullscreen windows). |
+| **Sitting & Corner Cling (`sitting` / `corner-cling`)** | Perching on a window titlebar or clinging to a fullscreen corner for 5 seconds before jumping off. |
+| **Gravity Drop & Ground Thud (`dropping` / `thud`)** | Falling with gravity when dropped or leaping off a window, landing with pixel ground cracks and squash impact. |
+| **Locked-In Focus (`focused`)** | Steady focus aura and determined brow while a focus timer is actively running. |
 | **Dumbbell Curls (`working-out`)** | Equips a pixel dumbbell for bicep curls (after strolls or via **Actions & Breaks**). |
-| **Double-Bicep Flex (`flexing`)** | Chest puff + double-bicep flex with twinkling pixel sparkles (on wake or **Actions & Breaks**). |
+| **Double-Bicep Flex (`flexing`)** | Chest puff + double-bicep flex with twinkling pixel sparkles (on wake, poke, or **Actions & Breaks**). |
+| **Push-ups (`pushups`)** | Drops down to pump quick floor push-ups (after strolls or via **Actions & Breaks**). |
+| **Shadowbox (`shadowbox`)** | Crisp alternating jab-cross combo (on poke, after strolls, or via **Actions & Breaks**). |
 | **Water Bottle Sip (`hydrating`)** | Lifts a pixel water bottle during hydration reminders or **Actions & Breaks**. |
 | **Overhead Stretch (`stretching`)** | Overhead shoulder stretch during 45-minute stretch cues or **Actions & Breaks**. |
 | **Celebration (`cheering`)** | Victory hops, big grin, and pixel sparkles when a focus or break timer finishes. |
@@ -38,13 +43,13 @@ Chimtu is designed to be **compact, local-first, and practical**:
 | **Picked Up (`picked-up`)** | Animated dangling arms and legs while dragging Chimtu across your screen. |
 
 ### Productivity & Companion Features
-- **One-Click Timers:** Start a **25 min Focus**, **50 min Deep Work**, or **5 min Break** from the right-click menu, system tray, or Stats & Ideas dashboard.
-- **Double-Click Shortcut:** Double-click Chimtu anytime to start a 25-min focus timer, or pause/resume an active timer.
-- **Live Progress Badge & Chime:** Compact countdown badge (`FOCUS`, `BREAK`, `PAUSED`) with a progress bar, hover countdown bubble, and optional gentle Web Audio completion chime.
+- **One-Click & Custom Timers:** Start a **25 min Focus**, **50 min Deep Work**, **5 min Break**, or custom `1–180` minute timer with an optional task label and optional **auto-start 5m break** after focus completion.
+- **Double-Click & Poke Shortcuts:** Single-click Chimtu for a playful poke reaction; double-click anytime to start a 25-min focus timer, or pause/resume an active timer.
+- **Live Progress Badge, Tray Tooltip & Chime:** Compact countdown badge (`FOCUS`, `BREAK`, `PAUSED`) with task label, progress bar, live tray tooltip countdown, hover countdown bubble, and optional Web Audio chime.
 - **Stats & Ideas Dashboard:** Dedicated companion window showing:
-  - Today's completed focus sessions, focused minutes, daily streak, and configurable daily goal.
-  - Saved quick notes/ideas with timestamps, `Synced` / `Local` badges, **Copy**, **Delete**, and **Retry UiPath Sync**.
-  - Persistent preferences for daily goal, completion chime, stretch/hydration cues, pep-talks, autonomous wandering/climbing, and Do Not Disturb.
+  - Today's completed focus sessions, focused minutes, daily streak, configurable daily goal, **7-day focus bar chart**, and **Gym Rank** progression (`Warmup` → `Gym Legend`, unlocking gold headband & championship belt flair).
+  - Inline quick-add note capture, live search filter, saved notes with `Synced` / `Local` badges, **Copy**, **Delete**, and **Retry UiPath Sync**.
+  - Persistent preferences for daily goal, completion chime, stretch/hydration cues, pep-talks, autonomous wandering/climbing, auto-start break, and Do Not Disturb.
 - **System Tray Icon:** Quick access to timers, DND, Stats & Ideas, show/hide Chimtu, and Quit even when Chimtu is behind fullscreen windows.
 
 ---
@@ -78,8 +83,8 @@ npm test        # Runs Node built-in unit tests (node --test)
 
 ## Controls & Usage
 
-- **Drag:** Left-click and drag Chimtu anywhere on screen (his position is remembered across restarts).
-- **Double-click:** Start a 25-minute focus timer, or pause/resume the current timer.
+- **Drag:** Left-click and drag Chimtu anywhere on screen and drop him to watch gravity pull him down with a thud (his grounded position is remembered across restarts).
+- **Click / Double-click:** Single-click to poke Chimtu; double-click to start a 25-minute focus timer, or pause/resume the current timer.
 - **Hover:** Preview remaining timer countdown in a speech bubble.
 - **Escape:** Close an open quick-note form.
 - **Right-click Chimtu** (or click the **System Tray** icon):
@@ -89,7 +94,7 @@ npm test        # Runs Node built-in unit tests (node --test)
 | **Start 25 min focus / 50 min deep work / 5 min break** | Starts a focus or break countdown immediately. |
 | **Pause / Resume / Cancel timer** | Controls an active timer without losing progress. |
 | **Climb to another tab/window** | Sends Chimtu walking and climbing onto another visible desktop window or tab bar. |
-| **Actions & Breaks** | Trigger dumbbell curls, double-bicep flex, overhead stretch, or water bottle sip on demand. |
+| **Actions & Breaks** | Trigger dumbbell curls, double-bicep flex, push-ups, shadowbox combo, overhead stretch, or water bottle sip on demand. |
 | **Let Chimtu wander** | Enables or disables autonomous screen wandering and window climbing. |
 | **Pitch an idea...** | Opens a quick inline form to save a note/idea locally (and sync to UiPath if configured). |
 | **Stats & Ideas...** | Opens the dashboard window for daily focus stats, saved notes, and preferences. |
@@ -109,7 +114,18 @@ All local state is stored inside Electron's `app.getPath('userData')` directory:
 | `chimtu-position.json` | Last dragged window `(x, y)` coordinates (validated against active displays). |
 | `chimtu-stats.json` | Daily completed focus sessions and minutes (used for streaks and today's goal). |
 | `chimtu-ideas.json` | Saved notes/ideas with timestamps and cloud sync status. |
-| `chimtu-settings.json` | Saved preferences (daily goal, sound, wellness cues, pep-talks, roaming, DND). |
+| `chimtu-settings.json` | Saved preferences (daily goal, sound, wellness cues, pep-talks, roaming, auto-break, task reminders, DND). |
+| `chimtu-tasks.json` | Local tasks, pinned task ID, and deadline timestamps for countdown reminders. |
+
+---
+
+## Tasks & Countdown Reminders
+
+Chimtu includes a local **Tasks & Reminders** tracker right inside **Stats & Ideas...**:
+
+- Add tasks with optional due timers (`15m`, `30m`, `1h`, `2h`, `4h`, or `+30m` quick-extend).
+- Pin/watch a task to display its live remaining time on Chimtu's overlay badge and system tray tooltip.
+- Chimtu sends gentle reminders at `60m`, `15m`, `5m`, `1m`, and overdue intervals, and lets you start a **25m Focus** session directly from any task or mark it **Done**.
 
 ---
 
@@ -168,7 +184,7 @@ uip maestro flow validate ChimtuCloudBrain/ChimtuWebhook/ChimtuWebhook.flow --ou
 | Path | Purpose |
 | --- | --- |
 | `main.js` | Electron main process, tray, menus, timers, wandering/climbing loop, and UiPath relay. |
-| `lib/chimtu-core.js` | Pure helpers for stats, streaks, settings, local notes, window parsing, and perch math. |
+| `lib/chimtu-core.js` | Pure helpers for stats, streaks, settings, local notes, local tasks/deadlines, window parsing, and perch math. |
 | `preload.js` | Minimal safe IPC API exposed via `contextBridge`. |
 | `index.html` / `renderer.js` | Floating `3×` pixel-art companion UI, animations, drag handling, and audio chime. |
 | `dashboard.html` / `dashboard.js` | Companion window for daily focus stats, saved notes, and preferences. |

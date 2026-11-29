@@ -10,16 +10,27 @@ const {
   normalizeSettings,
   recordCompletedSession,
   computeDailyStats,
+  computeWeeklyHistory,
+  computeGymRank,
   isPositionVisible,
   validateWebhookUrl,
+  formatDurationCompact,
   buildFocusStatus,
   loadLocalIdeas,
   saveLocalIdea,
   markIdeasSynced,
   deleteLocalIdea,
   parseWmctrlWindows,
+  getFloorY,
   pickWanderTarget,
-  buildMovementWaypoints
+  evaluatePerchedWindow,
+  buildMovementWaypoints,
+  evaluateTaskReminder,
+  getTasksSnapshot,
+  addLocalTask,
+  completeLocalTask,
+  pinLocalTask,
+  setLocalTaskDeadline
 } = require('./lib/chimtu-core');
 
 const execFileAsync = promisify(execFile);
@@ -33,6 +44,16 @@ let stretchTimer;
 let hydrationTimer;
 let wanderTimer;
 let moveFrameTimer;
+let perchWatchTimer;
+let perchJumpTimer;
+let perchCheckInFlight = false;
+let trayTooltipTimer;
+let autoCycleBreakTimer;
+let taskReminderTimer;
+let taskReminderState = {};
+let perchedWindow = null;
+let perchedCornerSide = null;
+let boxHopChain = 0;
 let dragOffset;
 let petSleeping = false;
 let pitchOpen = false;
@@ -74,6 +95,41 @@ function settingsFile() {
   return userDataPath('chimtu-settings.json');
 }
 
+function tasksFile() {
+  return userDataPath('chimtu-tasks.json');
+}
+
+function pushTasksState() {
+  const snap = getTasksSnapshot(tasksFile());
+  sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
+  pushDashboardUpdate();
+  updateTrayMenu();
+  updateTrayTooltip();
+  return snap;
+}
+
+function checkTaskReminders() {
+  const snap = getTasksSnapshot(tasksFile());
+  sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
+  updateTrayTooltip();
+
+  if (!settings.taskReminders || settings.dnd || petSleeping || !snap.watchedTask) return;
+  const alert = evaluateTaskReminder(snap.watchedTask, taskReminderState);
+  if (!alert) return;
+
+  taskReminderState = alert.nextState;
+  sendToPet('task-reminder', {
+    message: alert.message,
+    task: snap.watchedTask,
+    overdue: alert.timing.overdue
+  });
+}
+
+function startTaskReminderLoop() {
+  checkTaskReminders();
+  taskReminderTimer = setInterval(checkTaskReminders, 30 * 1000);
+}
+
 function loadSettings() {
   settings = normalizeSettings(readJsonFile(settingsFile(), DEFAULT_SETTINGS));
   return settings;
@@ -83,6 +139,7 @@ function updateSettings(patch = {}) {
   settings = normalizeSettings({ ...settings, ...patch });
   writeJsonFile(settingsFile(), settings);
   sendToPet('settings-updated', { settings });
+  pushPetRankUpdate();
   pushDashboardUpdate();
   updateTrayMenu();
 
@@ -102,13 +159,31 @@ function sendToPet(event, payload = {}) {
   }
 }
 
-function getDashboardSnapshot() {
+function getComputedStatsBundle() {
   const rawStats = readJsonFile(statsFile(), { days: {} });
+  const stats = computeDailyStats(rawStats, settings.dailyGoalSessions);
   return {
-    stats: computeDailyStats(rawStats, settings.dailyGoalSessions),
+    stats,
+    weeklyHistory: computeWeeklyHistory(rawStats, 7),
+    gymRank: computeGymRank(stats)
+  };
+}
+
+function pushPetRankUpdate() {
+  const { gymRank } = getComputedStatsBundle();
+  sendToPet('rank-updated', { gymRank });
+}
+
+function getDashboardSnapshot() {
+  const { stats, weeklyHistory, gymRank } = getComputedStatsBundle();
+  return {
+    stats,
+    weeklyHistory,
+    gymRank,
     ideas: loadLocalIdeas(ideasFile()).slice().reverse(),
     settings,
     focus: buildFocusStatus(timerState),
+    tasks: getTasksSnapshot(tasksFile()),
     cloudConfigured: Boolean(process.env.UIPATH_FLOW_WEBHOOK_URL && process.env.UIPATH_FLOW_API_KEY)
   };
 }
@@ -151,12 +226,20 @@ function canWander() {
     && petWindow.isVisible()
     && settings.roamingEnabled
     && !petSleeping
-    && !settings.dnd
     && !dragOffset
     && !pitchOpen
     && !inActiveFocus
   );
 }
+
+const IGNORED_X11_WINDOW_TYPES = [
+  '_NET_WM_WINDOW_TYPE_DESKTOP',
+  '_NET_WM_WINDOW_TYPE_DOCK',
+  '_NET_WM_WINDOW_TYPE_TOOLBAR',
+  '_NET_WM_WINDOW_TYPE_MENU',
+  '_NET_WM_WINDOW_TYPE_SPLASH',
+  '_NET_WM_WINDOW_TYPE_NOTIFICATION'
+];
 
 async function getVisibleDesktopWindows() {
   if (process.platform !== 'linux') return [];
@@ -164,32 +247,294 @@ async function getVisibleDesktopWindows() {
 
   const opts = { timeout: 1200, windowsHide: true };
   try {
-    const [deskRes, listRes] = await Promise.allSettled([
-      execFileAsync('xprop', ['-root', '_NET_CURRENT_DESKTOP'], opts),
+    const [rootRes, listRes] = await Promise.allSettled([
+      execFileAsync('xprop', ['-root', '_NET_CURRENT_DESKTOP', '_NET_ACTIVE_WINDOW'], opts),
       execFileAsync('wmctrl', ['-lG'], opts)
     ]);
     if (listRes.status !== 'fulfilled') return [];
 
     let currentDesktop = null;
-    if (deskRes.status === 'fulfilled') {
-      const m = deskRes.value.stdout.match(/=\s*(\d+)/);
-      if (m) currentDesktop = Number(m[1]);
+    let activeWinNum = null;
+    if (rootRes.status === 'fulfilled') {
+      const deskMatch = rootRes.value.stdout.match(/_NET_CURRENT_DESKTOP[^=]*=\s*(\d+)/);
+      if (deskMatch) currentDesktop = Number(deskMatch[1]);
+      const activeMatch = rootRes.value.stdout.match(/_NET_ACTIVE_WINDOW[^=]*=\s*window id #\s*(0x[0-9a-f]+)/i);
+      if (activeMatch) activeWinNum = Number.parseInt(activeMatch[1], 16);
     }
 
-    const candidates = parseWmctrlWindows(listRes.value.stdout, currentDesktop).slice(0, 10);
-    const checks = await Promise.all(candidates.map(async (win) => {
+    const candidates = parseWmctrlWindows(listRes.value.stdout, currentDesktop).slice(-12);
+    const checks = await Promise.all(candidates.map(async (win, idx) => {
       try {
-        const { stdout } = await execFileAsync('xprop', ['-id', win.id, '_NET_WM_STATE'], opts);
+        const { stdout } = await execFileAsync(
+          'xprop',
+          ['-id', win.id, '_NET_WM_STATE', '_NET_WM_WINDOW_TYPE', '_NET_FRAME_EXTENTS'],
+          opts
+        );
         if (stdout.includes('_NET_WM_STATE_HIDDEN')) return null;
+        if (IGNORED_X11_WINDOW_TYPES.some((t) => stdout.includes(t))) return null;
+
+        let frameTop = 0;
+        const frameMatch = stdout.match(/_NET_FRAME_EXTENTS\([^)]+\)\s*=\s*\d+,\s*\d+,\s*(\d+),\s*\d+/);
+        if (frameMatch) frameTop = Number(frameMatch[1]) || 0;
+
+        return {
+          ...win,
+          stackOrder: idx,
+          frameTop,
+          isActive: activeWinNum !== null && Number.parseInt(win.id, 16) === activeWinNum,
+          isFullscreen: stdout.includes('_NET_WM_STATE_FULLSCREEN'),
+          isMaximized: stdout.includes('_NET_WM_STATE_MAXIMIZED_HORZ') && stdout.includes('_NET_WM_STATE_MAXIMIZED_VERT')
+        };
       } catch {
         // Keep candidate if state query fails
       }
-      return win;
+      return { ...win, stackOrder: idx };
     }));
     return checks.filter(Boolean);
   } catch {
     return [];
   }
+}
+
+function stopPerchWatcher() {
+  clearInterval(perchWatchTimer);
+  perchWatchTimer = undefined;
+  clearTimeout(perchJumpTimer);
+  perchJumpTimer = undefined;
+  perchCheckInFlight = false;
+  perchedWindow = null;
+  perchedCornerSide = null;
+}
+
+function startPerchWatcher(win, cornerSide = null) {
+  stopPerchWatcher();
+  if (!win || process.platform !== 'linux') return;
+  perchedWindow = win;
+  perchedCornerSide = cornerSide;
+  perchWatchTimer = setInterval(() => {
+    void checkPerchedWindow();
+  }, 120);
+}
+
+async function getSinglePerchedWindow(winId) {
+  if (process.platform !== 'linux' || !winId) return [];
+  const opts = { timeout: 600, windowsHide: true };
+  try {
+    const [listRes, propRes] = await Promise.all([
+      execFileAsync('wmctrl', ['-lG'], opts),
+      execFileAsync('xprop', ['-id', winId, '_NET_WM_STATE', '_NET_FRAME_EXTENTS'], opts)
+    ]);
+    if (propRes.stdout.includes('_NET_WM_STATE_HIDDEN')) return [];
+    const parsed = parseWmctrlWindows(listRes.stdout, null);
+    const match = parsed.find((w) => w.id === winId);
+    if (!match) return [];
+
+    let frameTop = 0;
+    const frameMatch = propRes.stdout.match(/_NET_FRAME_EXTENTS\([^)]+\)\s*=\s*\d+,\s*\d+,\s*(\d+),\s*\d+/);
+    if (frameMatch) frameTop = Number(frameMatch[1]) || 0;
+
+    return [{
+      ...match,
+      frameTop,
+      isFullscreen: propRes.stdout.includes('_NET_WM_STATE_FULLSCREEN'),
+      isMaximized: propRes.stdout.includes('_NET_WM_STATE_MAXIMIZED_HORZ') && propRes.stdout.includes('_NET_WM_STATE_MAXIMIZED_VERT')
+    }];
+  } catch {
+    return [];
+  }
+}
+
+function jumpOffPerch() {
+  perchJumpTimer = undefined;
+  if (!petWindow || petWindow.isDestroyed() || dragOffset || petSleeping) return;
+  const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
+  if (inActiveFocus) return;
+
+  const [curX] = petWindow.getPosition();
+  const display = screen.getDisplayNearestPoint({ x: curX, y: 0 });
+  const win = perchedWindow;
+  let jumpDirection = 0;
+  if (perchedCornerSide === 'left') {
+    jumpDirection = 1;
+  } else if (perchedCornerSide === 'right') {
+    jumpDirection = -1;
+  } else if (win) {
+    const midWinX = win.x + win.width / 2;
+    jumpDirection = curX + WINDOW_SIZE.width / 2 >= midWinX ? 1 : -1;
+  } else {
+    jumpDirection = curX < display.workArea.x + display.workArea.width / 2 ? 1 : -1;
+  }
+  stopPerchWatcher();
+  startGravityFall({ withThud: true, jumpOff: true, jumpDirection });
+}
+
+function schedulePerchJumpOff(delayMs = 6000) {
+  clearTimeout(perchJumpTimer);
+  perchJumpTimer = setTimeout(() => {
+    void handlePerchTimeout();
+  }, delayMs);
+}
+
+async function handlePerchTimeout() {
+  perchJumpTimer = undefined;
+  if (!petWindow || petWindow.isDestroyed() || dragOffset || petSleeping || !canWander()) return;
+
+  if (boxHopChain < 2 && perchedWindow) {
+    const [x, y] = petWindow.getPosition();
+    const windows = await getVisibleDesktopWindows();
+    const others = windows.filter((w) => w.id !== perchedWindow.id);
+    if (others.length > 0) {
+      boxHopChain += 1;
+      await startWanderStep({ force: true });
+      return;
+    }
+  }
+
+  boxHopChain = 0;
+  jumpOffPerch();
+}
+
+async function checkPerchedWindow() {
+  if (perchCheckInFlight || !perchedWindow || moveFrameTimer || dragOffset || petSleeping || !petWindow || petWindow.isDestroyed()) return;
+  perchCheckInFlight = true;
+  try {
+    const targetId = perchedWindow.id;
+    const windows = await getSinglePerchedWindow(targetId);
+    if (!perchedWindow || perchedWindow.id !== targetId || moveFrameTimer || dragOffset || petSleeping || !petWindow || petWindow.isDestroyed()) return;
+
+    const [curX, curY] = petWindow.getPosition();
+    const display = screen.getDisplayNearestPoint({ x: curX, y: curY });
+    const check = evaluatePerchedWindow(perchedWindow, windows, display.workArea, { x: curX, y: curY }, WINDOW_SIZE);
+
+    if (check.valid) {
+      if (check.moved) {
+        const jumpDelta = Math.hypot(check.nextPos.x - curX, check.nextPos.y - curY);
+        if (jumpDelta > 120) {
+          stopPerchWatcher();
+          startGravityFall({ withThud: true });
+          return;
+        }
+        petWindow.setPosition(check.nextPos.x, check.nextPos.y);
+      }
+      perchedWindow = check.window;
+      return;
+    }
+
+    // Perched window disappeared, minimized, or became too narrow: immediate gravity drop.
+    stopPerchWatcher();
+    startGravityFall({ withThud: true });
+  } finally {
+    perchCheckInFlight = false;
+  }
+}
+
+function startGravityFall({ withThud = true, jumpOff = false, jumpDirection = 0 } = {}) {
+  stopMovement(null);
+  stopPerchWatcher();
+  if (!petWindow || petWindow.isDestroyed()) return;
+
+  const [startX, startY] = petWindow.getPosition();
+  const display = screen.getDisplayNearestPoint({ x: startX, y: startY });
+  const floorY = getFloorY(display.workArea, WINDOW_SIZE);
+  const minX = display.workArea.x + 4;
+  const maxX = Math.max(minX, display.workArea.x + display.workArea.width - WINDOW_SIZE.width - 4);
+  let curX = Math.min(maxX, Math.max(minX, startX));
+  const fallDistance = floorY - startY;
+
+  if (fallDistance <= 6 && !jumpOff) {
+    if (startY !== floorY || startX !== curX) {
+      petWindow.setPosition(Math.round(curX), Math.round(floorY));
+      savePositionSoon();
+    }
+    const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
+    sendToPet('motion-state', { state: petSleeping ? 'sleeping' : inActiveFocus ? 'focused' : 'idle' });
+    return;
+  }
+
+  let curY = startY;
+  let velocityY = jumpOff ? -7.8 : 1.5;
+  const velocityX = jumpOff ? jumpDirection * 2.4 : 0;
+  let fallingPhase = !jumpOff;
+  suppressPositionSave = true;
+  sendToPet('motion-state', {
+    state: jumpOff ? 'jumping' : 'dropping',
+    facingLeft: jumpOff && jumpDirection !== 0 ? jumpDirection < 0 : undefined
+  });
+
+  moveFrameTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed() || dragOffset) {
+      stopMovement('idle');
+      return;
+    }
+
+    velocityY = Math.min(28, velocityY + 2.0);
+    curY += velocityY;
+    if (velocityX !== 0) {
+      curX = Math.min(maxX, Math.max(minX, curX + velocityX));
+    }
+
+    if (!fallingPhase && velocityY >= 0) {
+      fallingPhase = true;
+      sendToPet('motion-state', { state: 'dropping' });
+    }
+
+    if (curY >= floorY) {
+      petWindow.setPosition(Math.round(curX), Math.round(floorY));
+      stopMovement(null);
+      savePositionSoon();
+      if (withThud) {
+        sendToPet('ground-thud', {
+          distance: Math.round(Math.max(0, fallDistance)),
+          heavy: fallDistance >= 45 || jumpOff,
+          sleeping: petSleeping
+        });
+      } else {
+        const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
+        sendToPet('motion-state', { state: petSleeping ? 'sleeping' : inActiveFocus ? 'focused' : 'idle' });
+      }
+      scheduleNextWander(12000);
+      return;
+    }
+
+    petWindow.setPosition(Math.round(curX), Math.round(curY));
+  }, 25);
+}
+
+function performPerchArrivalJump({ perchX, perchY, arrivalState, facingLeft, targetWindow, cornerSide }) {
+  stopMovement(null);
+  if (!petWindow || petWindow.isDestroyed()) return;
+
+  const display = screen.getDisplayNearestPoint({ x: perchX, y: perchY });
+  const minY = display.workArea.y;
+  let curY = perchY;
+  let velocityY = -5.6;
+  suppressPositionSave = true;
+  sendToPet('motion-state', { state: 'jumping', facingLeft });
+
+  moveFrameTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed() || dragOffset || petSleeping) {
+      stopMovement('idle');
+      return;
+    }
+
+    velocityY += 1.4;
+    curY = Math.max(minY, curY + velocityY);
+
+    if (curY >= perchY && velocityY > 0) {
+      petWindow.setPosition(Math.round(perchX), Math.round(perchY));
+      stopMovement(null);
+      sendToPet('motion-state', { state: arrivalState, facingLeft });
+      savePositionSoon();
+      if (targetWindow) {
+        startPerchWatcher(targetWindow, cornerSide);
+        schedulePerchJumpOff(5000);
+      }
+      scheduleNextWander(18000);
+      return;
+    }
+
+    petWindow.setPosition(Math.round(perchX), Math.round(curY));
+  }, 25);
 }
 
 function stopMovement(endState = 'idle') {
@@ -201,19 +546,32 @@ function stopMovement(endState = 'idle') {
   }
 }
 
-function animateAlongWaypoints(waypoints, targetMode, targetTitle) {
+function animateAlongWaypoints(waypoints, targetMode, targetTitle, targetWindow = null, cornerSide = null) {
   stopMovement(null);
+  stopPerchWatcher();
   if (!petWindow || petWindow.isDestroyed() || waypoints.length === 0) return;
 
   let legIdx = 0;
   const [startX, startY] = petWindow.getPosition();
   let curX = startX;
   let curY = startY;
+  let legStartX = startX;
+  let legStartY = startY;
+  let jumpProgress = 0;
+  let jumpSwitchedToGrab = false;
   suppressPositionSave = true;
 
   const beginLeg = () => {
     const leg = waypoints[legIdx];
-    const facingLeft = leg.x < curX;
+    legStartX = curX;
+    legStartY = curY;
+    jumpProgress = 0;
+    jumpSwitchedToGrab = false;
+    const facingLeft = typeof leg.facingLeft === 'boolean' ? leg.facingLeft : leg.x < curX;
+    if (leg.animation === 'long-jump') {
+      sendToPet('high-jump-launch', { facingLeft, high: (leg.arcHeight || 0) >= 34 });
+      return;
+    }
     sendToPet('motion-state', { state: leg.animation, facingLeft });
   };
 
@@ -226,10 +584,54 @@ function animateAlongWaypoints(waypoints, targetMode, targetTitle) {
     }
 
     const leg = waypoints[legIdx];
+    if (leg.animation === 'long-jump') {
+      const totalDist = Math.max(1, Math.hypot(leg.x - legStartX, leg.y - legStartY));
+      const stepT = 7.4 / totalDist;
+      jumpProgress = Math.min(1, jumpProgress + stepT);
+      const display = screen.getDisplayNearestPoint({ x: Math.round(curX), y: Math.round(curY) });
+      const arc = 4 * (leg.arcHeight || 36) * jumpProgress * (1 - jumpProgress);
+      curX = legStartX + (leg.x - legStartX) * jumpProgress;
+      curY = Math.max(display.workArea.y, legStartY + (leg.y - legStartY) * jumpProgress - arc);
+      petWindow.setPosition(Math.round(curX), Math.round(curY));
+
+      if (!jumpSwitchedToGrab && jumpProgress >= 0.85) {
+        jumpSwitchedToGrab = true;
+        sendToPet('motion-state', {
+          state: 'climbing',
+          facingLeft: typeof leg.facingLeft === 'boolean' ? leg.facingLeft : leg.x < legStartX
+        });
+      }
+
+      if (jumpProgress >= 1) {
+        curX = leg.x;
+        curY = leg.y;
+        petWindow.setPosition(Math.round(curX), Math.round(curY));
+        legIdx += 1;
+        if (legIdx >= waypoints.length) {
+          lastTargetTitle = targetTitle || '';
+          const isPerched = targetMode === 'perch' || targetMode === 'corner';
+          const arrivalState = targetMode === 'corner' ? 'corner-cling' : 'sitting';
+          if (isPerched) {
+            performPerchArrivalJump({
+              perchX: curX,
+              perchY: curY,
+              arrivalState,
+              facingLeft: targetMode === 'corner' ? cornerSide === 'left' : undefined,
+              targetWindow,
+              cornerSide
+            });
+            return;
+          }
+        }
+        beginLeg();
+      }
+      return;
+    }
+
     const dx = leg.x - curX;
     const dy = leg.y - curY;
     const dist = Math.hypot(dx, dy);
-    const stepPx = leg.animation === 'climbing' ? 3.8 : 4.5;
+    const stepPx = leg.animation === 'dropping' ? 6.5 : leg.animation === 'climbing' ? 3.8 : 4.5;
 
     if (dist <= stepPx) {
       curX = leg.x;
@@ -239,14 +641,34 @@ function animateAlongWaypoints(waypoints, targetMode, targetTitle) {
       if (legIdx >= waypoints.length) {
         lastTargetTitle = targetTitle || '';
         const roll = Math.random();
-        const arrivalState = targetMode === 'perch'
-          ? 'sitting'
-          : (roll < 0.25 ? 'working-out' : roll < 0.5 ? 'flexing' : 'idle');
-        stopMovement(arrivalState);
-        if (arrivalState === 'flexing' || arrivalState === 'working-out') {
+        const isPerched = targetMode === 'perch' || targetMode === 'corner';
+        const arrivalState = targetMode === 'corner'
+          ? 'corner-cling'
+          : targetMode === 'perch'
+            ? 'sitting'
+            : (roll < 0.2 ? 'working-out' : roll < 0.4 ? 'flexing' : roll < 0.56 ? 'pushups' : roll < 0.7 ? 'shadowbox' : 'idle');
+
+        if (isPerched) {
+          performPerchArrivalJump({
+            perchX: curX,
+            perchY: curY,
+            arrivalState,
+            facingLeft: targetMode === 'corner' ? cornerSide === 'left' : undefined,
+            targetWindow,
+            cornerSide
+          });
+          return;
+        }
+
+        boxHopChain = 0;
+        stopMovement(null);
+        sendToPet('motion-state', { state: arrivalState });
+        savePositionSoon();
+        if (['flexing', 'working-out', 'pushups', 'shadowbox'].includes(arrivalState)) {
           setTimeout(() => {
+            const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
             if (!moveFrameTimer && !petSleeping && !dragOffset) {
-              sendToPet('motion-state', { state: 'idle' });
+              sendToPet('motion-state', { state: inActiveFocus ? 'focused' : 'idle' });
             }
           }, 3400);
         }
@@ -280,13 +702,17 @@ async function startWanderStep({ force = false } = {}) {
     windows,
     workArea: display.workArea,
     windowSize: WINDOW_SIZE,
-    lastTargetTitle
+    lastTargetTitle,
+    perchedWin: perchedWindow,
+    forceClimb: force
   });
-  const waypoints = buildMovementWaypoints({ x, y }, target);
-  animateAlongWaypoints(waypoints, target.mode, target.title);
+  const waypoints = Array.isArray(target.waypoints) && target.waypoints.length > 0
+    ? target.waypoints
+    : buildMovementWaypoints({ x, y }, target);
+  animateAlongWaypoints(waypoints, target.mode, target.title, target.window || null, target.cornerSide || null);
 }
 
-function scheduleNextWander(delayMs = 16000 + Math.floor(Math.random() * 16000)) {
+function scheduleNextWander(delayMs = 7000 + Math.floor(Math.random() * 6000)) {
   clearTimeout(wanderTimer);
   if (!settings.roamingEnabled || quitting) return;
   wanderTimer = setTimeout(() => {
@@ -295,58 +721,101 @@ function scheduleNextWander(delayMs = 16000 + Math.floor(Math.random() * 16000))
   }, delayMs);
 }
 
+function updateTrayTooltip() {
+  if (!tray) return;
+  const status = buildFocusStatus(timerState);
+  if (!status.active) {
+    const watched = getTasksSnapshot(tasksFile()).watchedTask;
+    if (watched && watched.timing?.hasDue) {
+      tray.setToolTip(`Chimtu — Task: ${watched.title} (${watched.timing.label})`);
+      return;
+    }
+    tray.setToolTip('Chimtu — Focus Companion');
+    return;
+  }
+  const label = status.paused ? 'Paused' : status.kind === 'break' ? 'Break' : 'Focus';
+  const taskSuffix = status.task ? ` (${status.task})` : '';
+  tray.setToolTip(`Chimtu — ${label} ${formatDurationCompact(status.remainingSeconds)}${taskSuffix}`);
+}
+
+function syncTrayTooltipTicker() {
+  clearInterval(trayTooltipTimer);
+  trayTooltipTimer = undefined;
+  updateTrayTooltip();
+  if (timerState && timerState.pausedRemainingMs == null) {
+    trayTooltipTimer = setInterval(updateTrayTooltip, 1000);
+  }
+}
+
 function clearActiveTimer() {
   clearTimeout(activeTimer);
   activeTimer = undefined;
+  clearTimeout(autoCycleBreakTimer);
+  autoCycleBreakTimer = undefined;
+  clearInterval(trayTooltipTimer);
+  trayTooltipTimer = undefined;
   timerState = null;
 }
 
-function scheduleTimerCompletion(remainingMs, kind, minutes) {
+function scheduleTimerCompletion(remainingMs, kind, minutes, task = '') {
   clearTimeout(activeTimer);
   activeTimer = setTimeout(() => {
     clearActiveTimer();
     if (kind === 'focus') {
       const nextStats = recordCompletedSession(readJsonFile(statsFile(), { days: {} }), minutes);
       writeJsonFile(statsFile(), nextStats);
+      pushPetRankUpdate();
     }
-    sendToPet('timer-complete', { kind, minutes, soundEnabled: settings.soundEnabled });
+    sendToPet('timer-complete', { kind, minutes, task, soundEnabled: settings.soundEnabled });
     pushDashboardUpdate();
     updateTrayMenu();
+    updateTrayTooltip();
     scheduleNextWander(8000);
 
     if (kind === 'focus') {
-      void relayToUiPath('focus-complete', { minutes }).then((syncResult) => {
+      void relayToUiPath('focus-complete', { minutes, task }).then((syncResult) => {
         if (!settings.dnd) {
           sendToPet('cloud-status', { message: syncResult.message });
         }
       });
+      if (settings.autoCycleBreak) {
+        autoCycleBreakTimer = setTimeout(() => {
+          autoCycleBreakTimer = undefined;
+          if (!quitting && !timerState) {
+            startTimer(5, 'break', '');
+          }
+        }, 3500);
+      }
     }
   }, remainingMs);
 }
 
-function startTimer(minutes = 25, kind = 'focus') {
+function startTimer(minutes = 25, kind = 'focus', task = '') {
   const validMinutes = Math.min(180, Math.max(1, Math.round(Number(minutes) || 25)));
   const normalizedKind = kind === 'break' ? 'break' : 'focus';
+  const cleanTask = String(task || '').trim().slice(0, 60);
   const totalMs = validMinutes * 60 * 1000;
 
   clearActiveTimer();
   petSleeping = false;
   if (normalizedKind === 'focus') {
-    stopMovement('idle');
     clearTimeout(wanderTimer);
     wanderTimer = undefined;
+    startGravityFall({ withThud: false });
   }
 
   timerState = {
     kind: normalizedKind,
     minutes: validMinutes,
+    task: cleanTask,
     totalMs,
     endAt: Date.now() + totalMs,
     pausedRemainingMs: null
   };
 
-  scheduleTimerCompletion(totalMs, normalizedKind, validMinutes);
-  sendToPet('timer-start', { kind: normalizedKind, minutes: validMinutes });
+  scheduleTimerCompletion(totalMs, normalizedKind, validMinutes, cleanTask);
+  sendToPet('timer-start', { kind: normalizedKind, minutes: validMinutes, task: cleanTask });
+  syncTrayTooltipTicker();
   pushDashboardUpdate();
   updateTrayMenu();
   return buildFocusStatus(timerState);
@@ -361,6 +830,7 @@ function pauseTimer() {
     pausedRemainingMs: Math.max(1000, timerState.endAt - Date.now())
   };
   sendToPet('timer-paused', { kind: timerState.kind });
+  syncTrayTooltipTicker();
   pushDashboardUpdate();
   updateTrayMenu();
   return buildFocusStatus(timerState);
@@ -375,10 +845,12 @@ function resumeTimer() {
     pausedRemainingMs: null
   };
   if (timerState.kind === 'focus') {
-    stopMovement('idle');
+    stopMovement('focused');
+    stopPerchWatcher();
   }
-  scheduleTimerCompletion(remainingMs, timerState.kind, timerState.minutes);
+  scheduleTimerCompletion(remainingMs, timerState.kind, timerState.minutes, timerState.task);
   sendToPet('timer-resumed', { kind: timerState.kind });
+  syncTrayTooltipTicker();
   pushDashboardUpdate();
   updateTrayMenu();
   return buildFocusStatus(timerState);
@@ -388,6 +860,7 @@ function cancelTimer() {
   if (!timerState) return false;
   clearActiveTimer();
   sendToPet('timer-cancelled', {});
+  syncTrayTooltipTicker();
   pushDashboardUpdate();
   updateTrayMenu();
   scheduleNextWander(10000);
@@ -486,6 +959,9 @@ function buildActionMenuTemplate() {
       submenu: [
         { label: 'Pump dumbbell curls', click: () => { petSleeping = false; stopMovement(null); sendToPet('workout', {}); } },
         { label: 'Double-bicep flex', click: () => { petSleeping = false; stopMovement(null); sendToPet('flex', {}); } },
+        { label: 'Pump push-ups', click: () => { petSleeping = false; stopMovement(null); sendToPet('pushups', {}); } },
+        { label: 'Shadowbox combo', click: () => { petSleeping = false; stopMovement(null); sendToPet('shadowbox', {}); } },
+        { type: 'separator' },
         { label: 'Overhead stretch', click: () => { petSleeping = false; stopMovement(null); sendToPet('stretch', {}); } },
         { label: 'Water bottle sip', click: () => { petSleeping = false; stopMovement(null); sendToPet('hydrate-anim', {}); } }
       ]
@@ -495,9 +971,43 @@ function buildActionMenuTemplate() {
       type: 'checkbox',
       checked: settings.roamingEnabled,
       click: () => updateSettings({ roamingEnabled: !settings.roamingEnabled })
-    },
+    }
+  );
+
+  const tasksSnap = getTasksSnapshot(tasksFile());
+  const watched = tasksSnap.watchedTask;
+  const tasksSubmenu = [];
+  if (watched) {
+    tasksSubmenu.push(
+      { label: `${watched.title.slice(0, 34)} (${watched.timing?.label || 'No due time'})`, enabled: false },
+      { type: 'separator' },
+      {
+        label: 'Remind me now',
+        click: () => {
+          const msg = watched.timing?.hasDue
+            ? `Task "${watched.title}" — ${watched.timing.label}!`
+            : `Next up: "${watched.title}"`;
+          sendToPet('task-reminder', { message: msg, task: watched, overdue: Boolean(watched.timing?.overdue) });
+        }
+      },
+      { label: 'Start 25m focus on this task', click: () => startTimer(25, 'focus', watched.title) },
+      {
+        label: 'Mark task complete',
+        click: () => {
+          completeLocalTask(tasksFile(), watched.id);
+          pushTasksState();
+          sendToPet('task-reminder', { message: `Completed "${watched.title}"!`, overdue: false });
+        }
+      },
+      { type: 'separator' }
+    );
+  }
+  tasksSubmenu.push({ label: 'Manage Tasks & Reminders...', click: openDashboardWindow });
+
+  items.push(
     { type: 'separator' },
-    { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) petWindow.show(); sendToPet('open-pitch', {}); } },
+    { label: 'Tasks & Reminders', submenu: tasksSubmenu },
+    { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) { petWindow.setIgnoreMouseEvents(false); petWindow.show(); } sendToPet('open-pitch', {}); } },
     { label: 'Stats & Ideas...', click: openDashboardWindow },
     {
       label: settings.dnd ? 'Turn off Do Not Disturb' : 'Do Not Disturb',
@@ -600,10 +1110,10 @@ function openDashboardWindow() {
   }
 
   dashboardWindow = new BrowserWindow({
-    width: 420,
-    height: 560,
-    minWidth: 360,
-    minHeight: 460,
+    width: 440,
+    height: 680,
+    minWidth: 380,
+    minHeight: 500,
     title: 'Chimtu — Stats & Ideas',
     backgroundColor: '#151821',
     autoHideMenuBar: true,
@@ -648,6 +1158,9 @@ function createWindow() {
   petWindow.loadFile('index.html');
   petWindow.webContents.on('did-finish-load', () => {
     sendToPet('settings-updated', { settings });
+    pushPetRankUpdate();
+    sendToPet('task-watch-updated', { watchedTask: getTasksSnapshot(tasksFile()).watchedTask });
+    startGravityFall({ withThud: false });
   });
   petWindow.webContents.on('context-menu', (event) => {
     event.preventDefault();
@@ -665,7 +1178,8 @@ ipcMain.handle('open-dashboard', () => openDashboardWindow());
 ipcMain.handle('start-timer', (_event, payload) => {
   const minutes = payload?.minutes ?? 25;
   const kind = payload?.kind === 'break' ? 'break' : 'focus';
-  return startTimer(minutes, kind);
+  const task = payload?.task ?? '';
+  return startTimer(minutes, kind, task);
 });
 ipcMain.handle('pause-timer', () => pauseTimer());
 ipcMain.handle('resume-timer', () => resumeTimer());
@@ -713,8 +1227,46 @@ ipcMain.handle('pitch-idea', async (_event, idea) => {
   return { ok: true, synced: syncResult.synced, message };
 });
 
+ipcMain.handle('tasks-add', (_event, payload) => {
+  addLocalTask(tasksFile(), payload || {});
+  pushTasksState();
+  checkTaskReminders();
+  return { ok: true, snapshot: getDashboardSnapshot() };
+});
+ipcMain.handle('tasks-complete', (_event, taskId) => {
+  completeLocalTask(tasksFile(), taskId);
+  pushTasksState();
+  checkTaskReminders();
+  return { ok: true, snapshot: getDashboardSnapshot() };
+});
+ipcMain.handle('tasks-pin', (_event, taskId) => {
+  pinLocalTask(tasksFile(), taskId);
+  pushTasksState();
+  checkTaskReminders();
+  return { ok: true, snapshot: getDashboardSnapshot() };
+});
+ipcMain.handle('tasks-set-deadline', (_event, payload) => {
+  if (payload?.taskId) delete taskReminderState[String(payload.taskId)];
+  setLocalTaskDeadline(tasksFile(), payload?.taskId, payload?.targetAt || null);
+  pushTasksState();
+  checkTaskReminders();
+  return { ok: true, snapshot: getDashboardSnapshot() };
+});
+
+ipcMain.on('set-ignore-mouse', (_event, ignore) => {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  if (ignore && !dragOffset && !pitchOpen) {
+    petWindow.setIgnoreMouseEvents(true, { forward: true });
+  } else {
+    petWindow.setIgnoreMouseEvents(false);
+  }
+});
+
 ipcMain.on('pitch-open', (_event, open) => {
   pitchOpen = Boolean(open);
+  if (petWindow && !petWindow.isDestroyed() && pitchOpen) {
+    petWindow.setIgnoreMouseEvents(false);
+  }
   if (pitchOpen) {
     stopMovement('idle');
   } else {
@@ -723,7 +1275,11 @@ ipcMain.on('pitch-open', (_event, open) => {
 });
 
 ipcMain.on('begin-pet-drag', (_event, offset) => {
+  if (petWindow && !petWindow.isDestroyed()) {
+    petWindow.setIgnoreMouseEvents(false);
+  }
   stopMovement('idle');
+  stopPerchWatcher();
   clearTimeout(wanderTimer);
   wanderTimer = undefined;
   const x = Number(offset?.x);
@@ -737,8 +1293,7 @@ ipcMain.on('move-pet', () => {
 });
 ipcMain.on('end-pet-drag', () => {
   dragOffset = undefined;
-  savePositionSoon();
-  scheduleNextWander(14000);
+  startGravityFall({ withThud: true });
 });
 
 app.whenReady().then(() => {
@@ -747,7 +1302,8 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   startWellnessCues();
-  scheduleNextWander(7000);
+  startTaskReminderLoop();
+  scheduleNextWander(3500);
 });
 
 app.on('window-all-closed', (event) => {
@@ -757,10 +1313,12 @@ app.on('window-all-closed', (event) => {
 app.on('before-quit', () => {
   quitting = true;
   clearActiveTimer();
+  stopPerchWatcher();
   clearTimeout(wanderTimer);
   clearInterval(moveFrameTimer);
   clearInterval(stretchTimer);
   clearInterval(hydrationTimer);
+  clearInterval(taskReminderTimer);
   clearTimeout(positionSaveTimer);
   saveCurrentPosition();
 });
