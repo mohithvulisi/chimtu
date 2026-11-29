@@ -1,0 +1,99 @@
+{
+  "docVersion": "1.0.0",
+  "resource": {
+    "name": "ChimtuWebhook",
+    "kind": "process",
+    "type": "flow",
+    "apiVersion": "orchestrator.uipath.com/v1",
+    "projectKey": "94d0fb89-5bb5-4ea4-a1af-74c33f03f245",
+    "isOverridable": true,
+    "dependencies": [
+      {
+        "kind": "package",
+        "name": "ChimtuWebhook"
+      }
+    ],
+    "runtimeDependencies": [
+      {
+        "bindingType": "connection",
+        "bindingKey": "71ca55c0-f404-443c-a97d-b80deda16a40",
+        "bindingValues": {
+          "connectionId": {
+            "defaultValue": "71ca55c0-f404-443c-a97d-b80deda16a40",
+            "isExpression": false
+          }
+        },
+        "bindingMetadata": {
+          "activityName": "HTTP Webhook",
+          "bindingsVersion": "2.2",
+          "connector": "uipath-http-webhook",
+          "useConnectionService": "true"
+        },
+        "resourceKind": "Connection",
+        "resourceType": "uipath-http-webhook",
+        "resourceKey": "71ca55c0-f404-443c-a97d-b80deda16a40",
+        "resourceName": " Chimtu Desktop Pet",
+        "folderKey": "21a020b9-a34c-446a-aa05-4089d620a18b"
+      },
+      {
+        "bindingType": "EventTrigger",
+        "bindingKey": "71ca55c0-f404-443c-a97d-b80deda16a40_afa89052-0102-400a-8000-aeaac02c0102",
+        "bindingValues": {
+          "connectionId": {
+            "defaultValue": "71ca55c0-f404-443c-a97d-b80deda16a40",
+            "isExpression": false
+          },
+          "entryPointUniqueId": {
+            "defaultValue": "afa89052-0102-400a-8000-aeaac02c0102",
+            "isExpression": false
+          }
+        },
+        "bindingMetadata": {
+          "activityName": "HTTP Webhook",
+          "bindingsVersion": "2.2",
+          "connector": "uipath-http-webhook",
+          "operation": "GENERIC",
+          "objectName": "HTTP_WEBHOOK",
+          "filterExpression": ""
+        },
+        "resourceKind": "Connection",
+        "resourceType": "uipath-http-webhook"
+      },
+      {
+        "bindingType": "Property",
+        "bindingKey": "GENERIC_afa89052-0102-400a-8000-aeaac02c0102",
+        "bindingValues": {},
+        "bindingMetadata": {
+          "activityName": "HTTP Webhook",
+          "bindingsVersion": "2.2",
+          "parentResourceKey": "EventTrigger.71ca55c0-f404-443c-a97d-b80deda16a40_afa89052-0102-400a-8000-aeaac02c0102",
+          "objectName": "HTTP_WEBHOOK",
+          "triggerCreateParameters": "",
+          "overwritable": true
+        },
+        "resourceKind": "Property"
+      }
+    ],
+    "folders": [
+      {
+        "fullyQualifiedName": "solution_folder"
+      }
+    ],
+    "spec": {
+      "runtimeProfile": "Standard",
+      "type": "Flow",
+      "name": "ChimtuWebhook",
+      "package": {
+        "key": "aada314e-ce6c-4da7-b2db-4740671abf37"
+      },
+      "targetFrameworkValue": "Portable",
+      "retentionAction": "Delete",
+      "retentionPeriod": 30,
+      "staleRetentionAction": "Delete",
+      "staleRetentionPeriod": 180
+    },
+    "locks": [],
+    "key": "5f4d3537-c10a-43c7-a9d7-5b5d6892f36e",
+    "files": []
+  }
+}

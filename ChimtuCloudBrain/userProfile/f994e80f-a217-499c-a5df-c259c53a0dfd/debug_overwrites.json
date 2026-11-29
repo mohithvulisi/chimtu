@@ -1,0 +1,22 @@
+{
+  "docVersion": "1.0",
+  "tenants": [
+    {
+      "tenantKey": "a60c5703-de9e-48f5-be35-d250780f96a9",
+      "resources": [
+        {
+          "solutionResourceKey": "71ca55c0-f404-443c-a97d-b80deda16a40",
+          "overwrite": {
+            "resourceKey": "71ca55c0-f404-443c-a97d-b80deda16a40",
+            "resourceName": " Chimtu Desktop Pet",
+            "type": "Reference",
+            "kind": "connection",
+            "folderFullyQualifiedName": "vulisimohithsai@gmail.com's workspace",
+            "folderKey": "21a020b9-a34c-446a-aa05-4089d620a18b",
+            "folderPath": "ab79f839-5222-44eb-84ff-0456f068da14.21a020b9-a34c-446a-aa05-4089d620a18b"
+          }
+        }
+      ]
+    }
+  ]
+}

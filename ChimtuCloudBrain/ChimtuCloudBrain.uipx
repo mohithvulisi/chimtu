@@ -1,0 +1,12 @@
+{
+    "DocVersion": "1.0.0",
+    "StudioMinVersion": "2025.10.0",
+    "SolutionId": "f80c019f-fbc5-4ca8-eef5-08df4c878b0e",
+    "Projects": [
+        {
+            "Type": "Flow",
+            "ProjectRelativePath": "ChimtuWebhook/project.uiproj",
+            "Id": "94d0fb89-5bb5-4ea4-a1af-74c33f03f245"
+        }
+    ]
+}

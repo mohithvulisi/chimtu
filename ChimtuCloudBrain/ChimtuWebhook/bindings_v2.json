@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "resources": [
+    {
+      "resource": "connection",
+      "key": "71ca55c0-f404-443c-a97d-b80deda16a40",
+      "id": "connection71ca55c0-f404-443c-a97d-b80deda16a40",
+      "value": {
+        "ConnectionId": {
+          "defaultValue": "71ca55c0-f404-443c-a97d-b80deda16a40",
+          "isExpression": false,
+          "displayName": "uipath-http-webhook connection"
+        }
+      },
+      "metadata": {
+        "ActivityName": "HTTP Webhook",
+        "BindingsVersion": "2.2",
+        "DisplayLabel": "uipath-http-webhook connection",
+        "UseConnectionService": "true",
+        "Connector": "uipath-http-webhook"
+      }
+    }
+  ]
+}

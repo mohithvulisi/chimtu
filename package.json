@@ -1,0 +1,12 @@
+{
+  "name": "chimtu-desktop-pet",
+  "version": "1.0.0",
+  "description": "A lightweight chibi gym buddy desktop pet.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.2.1"
+  }
+}

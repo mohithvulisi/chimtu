@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1",
+  "nodeType": "uipath.connector.event.uipath-http-webhook.http-webhook",
+  "version": "1.0.0",
+  "category": "trigger.226421",
+  "tags": [
+    "connector",
+    "trigger",
+    "Trigger.Integrated"
+  ],
+  "connector": {
+    "key": "uipath-http-webhook"
+  },
+  "operation": {
+    "name": "GENERIC",
+    "objectName": "HTTP_WEBHOOK",
+    "objectDisplayName": "",
+    "httpMethod": "",
+    "path": "",
+    "subType": "",
+    "supportsStreaming": false,
+    "activityType": "CuratedTrigger",
+    "eventOperation": "GENERIC",
+    "eventMode": "webhooks"
+  },
+  "display": {
+    "label": "HTTP Webhook",
+    "description": "Triggers instantly when an event has occured",
+    "icon": "https://cloud.uipath.com/f828bb7f-4aae-4fba-b422-ecd81479a132/studio_/typecache/icons/afa017b350ae71500cb30aeccc90a0c437be76420db995da4caad5ff06ab8d19.svg",
+    "iconBackground": "",
+    "iconBackgroundDark": ""
+  },
+  "runtime": {
+    "bpmnType": "bpmn:StartEvent",
+    "serviceType": "Intsvc.EventTrigger",
+    "activityConfigurationVersion": "v1",
+    "requiresConnection": true,
+    "requiresFolderKey": true,
+    "requiresConnectionForSchema": false
+  },
+  "inputSchema": {
+    "fields": []
+  },
+  "outputSchema": {
+    "fields": [
+      {
+        "name": "request_body",
+        "displayName": "Body",
+        "description": "Request body of the event sent to webhook endpoint",
+        "type": "string",
+        "dataType": "string"
+      },
+      {
+        "name": "request_headers",
+        "displayName": "Headers",
+        "description": "Request headers of the event sent to webhook endpoint",
+        "type": "string",
+        "dataType": "string"
+      },
+      {
+        "name": "request_query_parameters",
+        "displayName": "Query parameter",
+        "description": "Request query parameters of the event sent to webhook endpoint",
+        "type": "string",
+        "dataType": "string"
+      }
+    ]
+  }
+}
