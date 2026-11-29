@@ -1,9 +1,28 @@
 {
   "name": "chimtu-desktop-pet",
   "version": "1.0.0",
-  "description": "A lightweight chibi gym buddy desktop pet.",
+  "description": "A crisp pixel-art gym buddy desktop pet with autonomous screen wandering, focus timers, daily streaks, quick notes, and optional UiPath Maestro Flow sync.",
   "main": "main.js",
   "license": "MIT",
+  "author": "mohithvulisi",
+  "homepage": "https://github.com/mohithvulisi/chimtu#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mohithvulisi/chimtu.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mohithvulisi/chimtu/issues"
+  },
+  "keywords": [
+    "electron",
+    "desktop-pet",
+    "pixel-art",
+    "pomodoro",
+    "focus-timer",
+    "productivity",
+    "uipath",
+    "maestro-flow"
+  ],
   "scripts": {
     "start": "electron .",
     "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check dashboard.js && node --check lib/chimtu-core.js",
