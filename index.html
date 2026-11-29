@@ -8,22 +8,37 @@
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
-      body { font-family: system-ui, sans-serif; user-select: none; -webkit-app-region: drag; }
-      .pet { position: relative; width: 230px; height: 290px; animation: idle-bob 2.6s ease-in-out infinite; -webkit-app-region: no-drag; }
+      body { font-family: system-ui, sans-serif; user-select: none; -webkit-app-region: no-drag; }
+      .pet { position: relative; width: 180px; height: 235px; cursor: grab; animation: idle-bob 2.6s ease-in-out infinite; -webkit-app-region: no-drag; }
+      .pet.picked-up { cursor: grabbing; animation: picked-up .24s ease-out infinite alternate; }
       .pet.sleeping { animation: sleepy-sway 4s ease-in-out infinite; }
       .pet.cheering { animation: cheer-hop .38s ease-in-out 8; }
-      .bubble { position: absolute; z-index: 3; top: 7px; left: 6px; max-width: 158px; padding: 7px 9px; border: 2px solid #24262b; border-radius: 12px; background: #fffdf5; color: #24262b; font-size: 11px; font-weight: 750; line-height: 1.2; box-shadow: 2px 3px 0 #24262b; opacity: 0; transform: translateY(5px) scale(.94); transition: opacity .25s, transform .25s; pointer-events: none; }
-      .pitch { position: absolute; z-index: 4; top: 6px; right: 4px; width: 190px; padding: 9px; border: 2px solid #24262b; border-radius: 12px; background: #fffdf5; color: #24262b; box-shadow: 2px 3px 0 #24262b; display: none; -webkit-app-region: no-drag; }
+      .bubble { position: absolute; z-index: 3; top: 5px; left: 5px; max-width: 132px; padding: 6px 7px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; font-size: 10px; font-weight: 750; line-height: 1.2; box-shadow: 2px 3px 0 #24262b; opacity: 0; transform: translateY(5px) scale(.94); transition: opacity .18s, transform .18s; pointer-events: none; }
+      .pitch { position: absolute; z-index: 4; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; box-shadow: 2px 3px 0 #24262b; display: none; -webkit-app-region: no-drag; }
       .pitch.show { display: block; }
+      .focus-setup { position: absolute; z-index: 4; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #24262b; border-radius: 10px; background: #fffdf5; color: #24262b; box-shadow: 2px 3px 0 #24262b; display: none; -webkit-app-region: no-drag; }
+      .focus-setup.show { display: block; }
+      .focus-breach { position: absolute; z-index: 5; top: 5px; right: 4px; width: 162px; padding: 8px; border: 2px solid #a44343; border-radius: 10px; background: #fff8f1; color: #24262b; box-shadow: 2px 3px 0 #7a3535; display: none; -webkit-app-region: no-drag; }
+      .focus-breach.show { display: block; }
       .pitch label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
-      .pitch textarea { width: 100%; height: 52px; resize: none; border: 1px solid #72757b; border-radius: 6px; padding: 5px; font: 11px system-ui, sans-serif; }
+      .focus-setup label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
+      .pitch textarea { width: 100%; height: 46px; resize: none; border: 1px solid #72757b; border-radius: 6px; padding: 5px; font: 11px system-ui, sans-serif; }
+      .focus-setup input { width: 100%; border: 1px solid #72757b; border-radius: 6px; padding: 6px; font: 11px system-ui, sans-serif; }
       .pitch-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
       .pitch button { border: 1px solid #24262b; border-radius: 6px; background: #5364a5; color: white; padding: 4px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
       .pitch button.cancel { background: #fffdf5; color: #24262b; }
+      .focus-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+      .focus-setup button { border: 1px solid #24262b; border-radius: 6px; background: #5364a5; color: white; padding: 4px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
+      .focus-setup button.cancel { background: #fffdf5; color: #24262b; }
+      .focus-breach p { margin: 5px 0; font-size: 10px; line-height: 1.3; }
+      .focus-breach .allowed-apps { font-weight: 800; overflow-wrap: anywhere; }
+      .focus-breach button { border: 1px solid #24262b; border-radius: 6px; background: #a44343; color: white; padding: 5px 7px; font: 700 10px system-ui, sans-serif; cursor: pointer; }
       .bubble::after { content: ''; position: absolute; bottom: -8px; left: 25px; width: 12px; height: 12px; background: #fffdf5; border-right: 2px solid #24262b; border-bottom: 2px solid #24262b; transform: rotate(45deg); }
       .bubble.show { opacity: 1; transform: translateY(0) scale(1); }
-      .hint { position: absolute; bottom: 2px; width: 100%; text-align: center; color: #ffffffa8; font-size: 9px; letter-spacing: .04em; }
-      svg { position: absolute; bottom: 9px; left: 12px; width: 206px; overflow: visible; filter: drop-shadow(0 6px 4px #0005); image-rendering: pixelated; }
+      .focus-badge { position: absolute; z-index: 3; right: 7px; bottom: 24px; display: none; padding: 4px 6px; border: 1px solid #aebcf6; border-radius: 7px; background: #202a51e8; color: #fff; font: 800 9px system-ui, sans-serif; box-shadow: 1px 2px 0 #11182f; pointer-events: none; }
+      .focus-badge.show { display: block; }
+      .hint { position: absolute; bottom: 2px; width: 100%; text-align: center; color: #ffffffa8; font-size: 8px; letter-spacing: .03em; }
+      svg { position: absolute; bottom: 9px; left: 10px; width: 160px; overflow: visible; filter: drop-shadow(0 4px 3px #0005); image-rendering: pixelated; }
       .arm-left, .arm-right { transform-box: fill-box; transform-origin: center top; }
       .arm-left { animation: flex-left 2.6s ease-in-out infinite; }
       .arm-right { animation: flex-right 2.6s ease-in-out infinite; }
@@ -35,6 +50,11 @@
       .cheering .arm-left { animation: raise-left .38s ease-in-out infinite alternate; }
       .cheering .arm-right { animation: raise-right .38s ease-in-out infinite alternate; }
       .cheering .mouth { transform-box: fill-box; transform-origin: center; transform: scaleY(1.6); }
+      .picked-up .arm-left { animation: raise-left .24s ease-in-out infinite alternate; }
+      .picked-up .arm-right { animation: raise-right .24s ease-in-out infinite alternate; }
+      .pulling-up { animation: pull-up .7s ease-in-out 5; }
+      .pulling-up .arm-left { animation: pull-left .7s ease-in-out 5; }
+      .pulling-up .arm-right { animation: pull-right .7s ease-in-out 5; }
       @keyframes idle-bob { 50% { transform: translateY(-7px); } }
       @keyframes sleepy-sway { 50% { transform: rotate(-2deg) translateY(3px); } }
       @keyframes flex-left { 50% { transform: rotate(-6deg); } }
@@ -42,17 +62,33 @@
       @keyframes raise-left { to { transform: rotate(-39deg) translate(-8px, -10px); } }
       @keyframes raise-right { to { transform: rotate(39deg) translate(8px, -10px); } }
       @keyframes cheer-hop { 50% { transform: translateY(-16px) scale(1.03); } }
+      @keyframes picked-up { to { transform: translateY(-5px) scale(.97); } }
+      @keyframes pull-up { 50% { transform: translateY(-24px); } }
+      @keyframes pull-left { 50% { transform: rotate(-48deg) translate(-5px, -13px); } }
+      @keyframes pull-right { 50% { transform: rotate(48deg) translate(5px, -13px); } }
       @keyframes float-z { 20% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(18px, -34px); } }
     </style>
   </head>
   <body>
     <div class="pet" id="pet">
       <div class="bubble" id="bubble" role="status"></div>
+      <div class="focus-badge" id="focus-badge" aria-live="polite"></div>
       <form class="pitch" id="pitch" aria-label="Pitch an idea">
         <label for="idea">Pitch an idea to Chimtu</label>
         <textarea id="idea" maxlength="500" placeholder="A project, habit, or pep-talk theme..."></textarea>
         <div class="pitch-actions"><button class="cancel" type="button" id="cancel-pitch">Cancel</button><button type="submit">Send</button></div>
       </form>
+      <form class="focus-setup" id="focus-setup" aria-label="Set up a focus timer">
+        <label for="focus-apps">Which apps will you use?</label>
+        <input id="focus-apps" maxlength="250" placeholder="e.g. VS Code, Chrome" />
+        <div class="focus-actions"><button class="cancel" type="button" id="cancel-focus">Cancel</button><button type="submit">Start 25 min</button></div>
+      </form>
+      <section class="focus-breach" id="focus-breach" aria-live="assertive" aria-label="Focus breach alert">
+        <strong>Focus check</strong>
+        <p>Close the other app yourself, then return here.</p>
+        <p>Allowed: <span class="allowed-apps" id="allowed-apps">No apps specified</span></p>
+        <button type="button" id="return-focus">Return to focus</button>
+      </section>
       <svg viewBox="0 0 32 42" shape-rendering="crispEdges" aria-label="Chimtu, a muscular pixel-art gym guy in a black vest and jeans" role="img">
         <rect x="5" y="39" width="22" height="2" fill="#16181d" opacity=".55" />
         <g class="arm-left" fill="#d98b58"><path d="M8 19H4v2H2v7h2v2h4v-2h2v-7H8z"/><rect x="2" y="24" width="2" height="3" fill="#efb17d"/></g>
@@ -78,6 +114,11 @@
       const bubble = document.getElementById('bubble');
       const pitch = document.getElementById('pitch');
       const idea = document.getElementById('idea');
+      const focusSetup = document.getElementById('focus-setup');
+      const focusApps = document.getElementById('focus-apps');
+      const focusBreach = document.getElementById('focus-breach');
+      const allowedApps = document.getElementById('allowed-apps');
+      const focusBadge = document.getElementById('focus-badge');
       const lines = [
         'One more rep. You have got this!', 'Small steps build strong habits.',
         'Focus now, celebrate later.', 'Your future self is cheering.',
@@ -99,27 +140,106 @@
         const seconds = String(status.remainingSeconds % 60).padStart(2, '0');
         say(`Focus remaining: ${minutes}:${seconds}`, 1600);
       }
+      let focusBadgeTimer;
+      async function refreshFocusBadge() {
+        const status = await window.chimtu.focusStatus();
+        if (!status.active) {
+          focusBadge.classList.remove('show');
+          clearInterval(focusBadgeTimer);
+          focusBadgeTimer = undefined;
+          return;
+        }
+        const minutes = Math.floor(status.remainingSeconds / 60);
+        const seconds = String(status.remainingSeconds % 60).padStart(2, '0');
+        focusBadge.textContent = `FOCUS ${minutes}:${seconds}`;
+        focusBadge.classList.add('show');
+      }
+      function startFocusBadge() {
+        clearInterval(focusBadgeTimer);
+        refreshFocusBadge();
+        focusBadgeTimer = setInterval(refreshFocusBadge, 1000);
+      }
       pet.addEventListener('mouseenter', () => {
+        clearInterval(hoverTimer);
         showFocusCountdown();
         hoverTimer = setInterval(showFocusCountdown, 1000);
       });
-      pet.addEventListener('mouseleave', () => clearInterval(hoverTimer));
-      pet.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
-        window.chimtu.openPetMenu();
+      pet.addEventListener('mouseleave', () => {
+        clearInterval(hoverTimer);
+        hoverTimer = undefined;
       });
+      let dragging = false;
+      let dragFrame;
+      pet.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.target.closest('form, button, textarea, input')) return;
+        dragging = true;
+        pet.classList.add('picked-up');
+        pet.setPointerCapture(event.pointerId);
+        window.chimtu.beginPetDrag({ x: event.clientX, y: event.clientY });
+      });
+      pet.addEventListener('pointermove', () => {
+        if (!dragging || dragFrame) return;
+        dragFrame = requestAnimationFrame(() => {
+          window.chimtu.movePet();
+          dragFrame = undefined;
+        });
+      });
+      function endDrag(event) {
+        if (!dragging) return;
+        dragging = false;
+        if (dragFrame) cancelAnimationFrame(dragFrame);
+        dragFrame = undefined;
+        if (pet.hasPointerCapture(event.pointerId)) pet.releasePointerCapture(event.pointerId);
+        pet.classList.remove('picked-up');
+        window.chimtu.endPetDrag();
+      }
+      pet.addEventListener('pointerup', endDrag);
+      pet.addEventListener('pointercancel', endDrag);
       document.getElementById('cancel-pitch').addEventListener('click', () => pitch.classList.remove('show'));
+      document.getElementById('cancel-focus').addEventListener('click', () => focusSetup.classList.remove('show'));
+      document.getElementById('return-focus').addEventListener('click', async () => {
+        focusBreach.classList.remove('show');
+        await window.chimtu.resumeFocus();
+      });
       pitch.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const result = await window.chimtu.pitchIdea(idea.value);
+        const submit = pitch.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        let result;
+        try {
+          result = await window.chimtu.pitchIdea(idea.value);
+        } catch {
+          result = { ok: false, message: 'I could not submit that idea. Please try again.' };
+        } finally {
+          submit.disabled = false;
+        }
         if (!result.ok) return say(result.message);
         pitch.classList.remove('show');
         idea.value = '';
         say('Idea sent! I\'m scouting fresh inspiration.', 6000);
       });
+      focusSetup.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = focusSetup.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          await window.chimtu.startFocusTimer(focusApps.value);
+          focusSetup.classList.remove('show');
+          focusBreach.classList.remove('show');
+          focusApps.value = '';
+        } finally {
+          submit.disabled = false;
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        pitch.classList.remove('show');
+        focusSetup.classList.remove('show');
+        focusBreach.classList.remove('show');
+      });
       setTimeout(motivation, 2500);
       setInterval(motivation, 20 * 60 * 1000);
-      window.chimtu.onPetAction(({ event, minutes, message }) => {
+      window.chimtu.onPetAction(({ event, minutes, message, apps }) => {
         if (event === 'sleep') {
           pet.classList.remove('cheering'); pet.classList.add('sleeping');
           say('Zzz... recovery builds muscle.', 10000);
@@ -129,20 +249,40 @@
           say('I\'m up! What are we building today?', 7000);
         }
         if (event === 'open-pitch') {
+          focusSetup.classList.remove('show');
           pitch.classList.add('show');
-          idea.focus();
+          requestAnimationFrame(() => idea.focus());
+        }
+        if (event === 'configure-focus') {
+          pitch.classList.remove('show');
+          focusSetup.classList.add('show');
+          requestAnimationFrame(() => focusApps.focus());
         }
         if (event === 'focus-start') {
           pet.classList.remove('sleeping', 'cheering');
-          say(`${minutes} minutes. Let\'s lock in!`, 7000);
+          focusBreach.classList.remove('show');
+          startFocusBadge();
+          const plan = apps ? ` ${apps} is your focus setup.` : '';
+          say(`${minutes} minutes. Let\'s lock in!${plan}`, 7000);
         }
         if (event === 'focus-complete') {
           pet.classList.remove('sleeping'); pet.classList.add('cheering');
+          refreshFocusBadge();
           say('Focus session complete! LET\'S GO! 💪', 12000);
           setTimeout(() => pet.classList.remove('cheering'), 12000);
         }
         if (event === 'stretch') say('Shoulders back — take a 30-second stretch break.', 9000);
         if (event === 'hydrate') say('Hydration check! Take a few sips of water. 💧', 9000);
+        if (event === 'pull-up') {
+          pet.classList.remove('picked-up');
+          pet.classList.add('pulling-up');
+          say('Back to the corner — pull-up break!', 4500);
+          setTimeout(() => pet.classList.remove('pulling-up'), 3600);
+        }
+        if (event === 'focus-breach') {
+          allowedApps.textContent = apps || 'No apps specified';
+          focusBreach.classList.add('show');
+        }
         if (event === 'cloud-status') say(message, 7000);
       });
     </script>
