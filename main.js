@@ -1007,7 +1007,7 @@ function buildActionMenuTemplate() {
   items.push(
     { type: 'separator' },
     { label: 'Tasks & Reminders', submenu: tasksSubmenu },
-    { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) { petWindow.setIgnoreMouseEvents(false); petWindow.show(); } sendToPet('open-pitch', {}); } },
+    { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) petWindow.show(); sendToPet('open-pitch', {}); } },
     { label: 'Stats & Ideas...', click: openDashboardWindow },
     {
       label: settings.dnd ? 'Turn off Do Not Disturb' : 'Do Not Disturb',
@@ -1253,20 +1253,8 @@ ipcMain.handle('tasks-set-deadline', (_event, payload) => {
   return { ok: true, snapshot: getDashboardSnapshot() };
 });
 
-ipcMain.on('set-ignore-mouse', (_event, ignore) => {
-  if (!petWindow || petWindow.isDestroyed()) return;
-  if (ignore && !dragOffset && !pitchOpen) {
-    petWindow.setIgnoreMouseEvents(true, { forward: true });
-  } else {
-    petWindow.setIgnoreMouseEvents(false);
-  }
-});
-
 ipcMain.on('pitch-open', (_event, open) => {
   pitchOpen = Boolean(open);
-  if (petWindow && !petWindow.isDestroyed() && pitchOpen) {
-    petWindow.setIgnoreMouseEvents(false);
-  }
   if (pitchOpen) {
     stopMovement('idle');
   } else {
@@ -1275,9 +1263,6 @@ ipcMain.on('pitch-open', (_event, open) => {
 });
 
 ipcMain.on('begin-pet-drag', (_event, offset) => {
-  if (petWindow && !petWindow.isDestroyed()) {
-    petWindow.setIgnoreMouseEvents(false);
-  }
   stopMovement('idle');
   stopPerchWatcher();
   clearTimeout(wanderTimer);

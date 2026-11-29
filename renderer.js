@@ -64,7 +64,6 @@ let badgeTimer;
 let clickReactionTimer;
 let throbLaunchTimer;
 let taskPillTimer;
-let ignoringMouse = null;
 let watchedTask = null;
 let lastStatus = { active: false, paused: false, kind: 'focus', task: '', remainingSeconds: 0, progress: 0 };
 let currentSettings = { pepTalksEnabled: true, dnd: false, soundEnabled: true, roamingEnabled: true };
@@ -266,7 +265,6 @@ function showCountdownBubble(status) {
 function closePitch() {
   pitch.classList.remove('show');
   window.chimtu.setPitchOpen(false);
-  updateMousePassThrough(null);
 }
 
 pet.addEventListener('mouseenter', () => {
@@ -317,28 +315,6 @@ let dragging = false;
 let pendingDrag = null;
 let dragFrame;
 
-function updateMousePassThrough(target) {
-  const interactive = Boolean(
-    dragging
-    || pendingDrag
-    || pitch.classList.contains('show')
-    || (target && target.closest && target.closest('svg, .pitch.show, .task-pill.show'))
-  );
-  const nextIgnore = !interactive;
-  if (nextIgnore !== ignoringMouse) {
-    ignoringMouse = nextIgnore;
-    window.chimtu.setIgnoreMouseEvents(nextIgnore);
-  }
-}
-
-document.addEventListener('mousemove', (event) => {
-  updateMousePassThrough(event.target);
-});
-
-document.addEventListener('mouseleave', () => {
-  updateMousePassThrough(null);
-});
-
 taskSnoozeBtn.addEventListener('click', async () => {
   if (!watchedTask?.id) return;
   const targetAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
@@ -357,7 +333,6 @@ pet.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || event.target.closest('form, button, textarea, input, .task-pill')) return;
   pendingDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
   pet.setPointerCapture(event.pointerId);
-  updateMousePassThrough(event.target);
 });
 
 pet.addEventListener('pointermove', (event) => {
@@ -382,7 +357,6 @@ function endDrag(event) {
   if (!dragging) {
     if (pendingDrag && event.type === 'pointerup') {
       pendingDrag = null;
-      updateMousePassThrough(event.target);
       clearTimeout(clickReactionTimer);
       clickReactionTimer = setTimeout(() => {
         clickReactionTimer = undefined;
@@ -391,7 +365,6 @@ function endDrag(event) {
       return;
     }
     pendingDrag = null;
-    updateMousePassThrough(event.target);
     return;
   }
   pendingDrag = null;
@@ -400,7 +373,6 @@ function endDrag(event) {
   dragFrame = undefined;
   pet.classList.remove('picked-up');
   window.chimtu.endPetDrag();
-  updateMousePassThrough(event.target);
 }
 
 pet.addEventListener('pointerup', endDrag);
@@ -505,7 +477,6 @@ window.chimtu.onPetAction(({ event, state, facingLeft, kind, minutes, task, mess
   if (event === 'open-pitch') {
     pitch.classList.add('show');
     window.chimtu.setPitchOpen(true);
-    updateMousePassThrough(pitch);
     requestAnimationFrame(() => idea.focus());
   }
   if (event === 'timer-start') {

@@ -64,9 +64,6 @@ contextBridge.exposeInMainWorld('chimtu', {
   setTaskDeadline(taskId, targetAt) {
     return ipcRenderer.invoke('tasks-set-deadline', { taskId, targetAt });
   },
-  setIgnoreMouseEvents(ignore) {
-    ipcRenderer.send('set-ignore-mouse', Boolean(ignore));
-  },
   setPitchOpen(open) {
     ipcRenderer.send('pitch-open', Boolean(open));
   },
