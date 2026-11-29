@@ -1,6 +1,6 @@
 # Contributing to Chimtu
 
-Thanks for helping improve Chimtu, the lightweight chibi gym-buddy desktop pet.
+Thank you for helping improve Chimtu, the lightweight chibi gym-buddy desktop pet.
 
 ## Getting started
 
@@ -41,7 +41,7 @@ action, and focus-timer start/completion behavior as applicable.
 
 ## Pull requests
 
-Use a concise title and describe:
+Use a clear, concise title and describe:
 
 - what changed and why;
 - how you verified it;
@@ -54,5 +54,5 @@ machine-specific files.
 ## Issues and conduct
 
 Report reproducible bugs with the operating system, Electron/Node version, and
-clear steps to reproduce. Be respectful and constructive in all project
+clear steps to reproduce. Please be respectful and constructive in all project
 discussions.
