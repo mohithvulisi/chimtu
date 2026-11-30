@@ -1,7 +1,7 @@
 {
   "name": "chimtu-desktop-pet",
   "version": "1.0.0",
-  "description": "A crisp pixel-art gym buddy desktop pet with autonomous screen wandering, focus timers, daily streaks, quick notes, and optional UiPath Maestro Flow sync.",
+  "description": "A micro 3D voxel desktop pet built with Electron that wanders, climbs windows, obeys gravity, and hangs out on your screen.",
   "main": "main.js",
   "license": "MIT",
   "author": "mohithvulisi",
@@ -16,16 +16,12 @@
   "keywords": [
     "electron",
     "desktop-pet",
-    "pixel-art",
-    "pomodoro",
-    "focus-timer",
-    "productivity",
-    "uipath",
-    "maestro-flow"
+    "threejs",
+    "3d-voxel"
   ],
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check dashboard.js && node --check lib/chimtu-core.js && node --check lib/chimtu-agent.js && node --check lib/chimtu-3d.mjs",
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check menu.js && node --check lib/chimtu-core.js && node --check lib/chimtu-3d.mjs",
     "test": "node --test"
   },
   "devDependencies": {

@@ -8,63 +8,31 @@ const {
   readJsonFile,
   writeJsonFile,
   normalizeSettings,
-  recordCompletedSession,
-  computeDailyStats,
-  computeWeeklyHistory,
-  computeGymRank,
   isPositionVisible,
-  validateWebhookUrl,
-  formatDurationCompact,
-  buildFocusStatus,
-  loadLocalIdeas,
-  saveLocalIdea,
-  markIdeasSynced,
-  deleteLocalIdea,
   parseWmctrlWindows,
   getFloorY,
   pickWanderTarget,
   evaluatePerchedWindow,
   buildMovementWaypoints,
-  evaluateTaskReminder,
-  getTasksSnapshot,
-  addLocalTask,
-  completeLocalTask,
-  pinLocalTask,
-  setLocalTaskDeadline
+  computeCuteMenuPosition
 } = require('./lib/chimtu-core');
-const {
-  loadAgentHistory,
-  appendAgentTurn,
-  clearAgentHistory,
-  evaluateAgentCheckIn,
-  runAgentTurn
-} = require('./lib/chimtu-agent');
 
 const execFileAsync = promisify(execFile);
+const MENU_SIZE = { width: 224, height: 268 };
 
 let petWindow;
-let dashboardWindow;
+let menuWindow;
 let tray;
-let activeTimer;
-let timerState = null;
-let stretchTimer;
-let hydrationTimer;
 let wanderTimer;
 let moveFrameTimer;
 let perchWatchTimer;
 let perchJumpTimer;
 let perchCheckInFlight = false;
-let trayTooltipTimer;
-let autoCycleBreakTimer;
-let taskReminderTimer;
-let taskReminderState = {};
-let agentCheckInState = {};
 let perchedWindow = null;
 let perchedCornerSide = null;
 let boxHopChain = 0;
 let dragOffset;
 let petSleeping = false;
-let pitchOpen = false;
 let suppressPositionSave = false;
 let lastTargetTitle = '';
 let positionSaveTimer;
@@ -91,74 +59,8 @@ function positionFile() {
   return userDataPath('chimtu-position.json');
 }
 
-function ideasFile() {
-  return userDataPath('chimtu-ideas.json');
-}
-
-function statsFile() {
-  return userDataPath('chimtu-stats.json');
-}
-
 function settingsFile() {
   return userDataPath('chimtu-settings.json');
-}
-
-function tasksFile() {
-  return userDataPath('chimtu-tasks.json');
-}
-
-function agentHistoryFile() {
-  return userDataPath('chimtu-agent-history.json');
-}
-
-function pushTasksState() {
-  const snap = getTasksSnapshot(tasksFile());
-  sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
-  pushDashboardUpdate();
-  updateTrayMenu();
-  updateTrayTooltip();
-  return snap;
-}
-
-function checkTaskReminders() {
-  const snap = getTasksSnapshot(tasksFile());
-  sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
-  updateTrayTooltip();
-
-  if (settings.dnd || petSleeping) return;
-  if (settings.taskReminders && snap.watchedTask) {
-    const alert = evaluateTaskReminder(snap.watchedTask, taskReminderState);
-    if (alert) {
-      taskReminderState = alert.nextState;
-      sendToPet('task-reminder', {
-        message: alert.message,
-        task: snap.watchedTask,
-        overdue: alert.timing.overdue
-      });
-      return;
-    }
-  }
-
-  const checkIn = evaluateAgentCheckIn(
-    { ...getComputedStatsBundle(), tasks: snap, settings, sleeping: petSleeping },
-    agentCheckInState
-  );
-  if (checkIn) {
-    agentCheckInState = checkIn.nextState;
-    appendAgentTurn(agentHistoryFile(), {
-      role: 'assistant',
-      text: checkIn.reply,
-      provider: 'proactive-agent',
-      actions: []
-    });
-    sendToPet('agent-reply', { state: checkIn.animation, message: checkIn.bubble });
-    pushDashboardUpdate();
-  }
-}
-
-function startTaskReminderLoop() {
-  checkTaskReminders();
-  taskReminderTimer = setInterval(checkTaskReminders, 30 * 1000);
 }
 
 function loadSettings() {
@@ -170,8 +72,6 @@ function updateSettings(patch = {}) {
   settings = normalizeSettings({ ...settings, ...patch });
   writeJsonFile(settingsFile(), settings);
   sendToPet('settings-updated', { settings });
-  pushPetRankUpdate();
-  pushDashboardUpdate();
   updateTrayMenu();
 
   if (!canWander()) {
@@ -187,42 +87,6 @@ function updateSettings(patch = {}) {
 function sendToPet(event, payload = {}) {
   if (petWindow && !petWindow.isDestroyed()) {
     petWindow.webContents.send('pet-action', { event, ...payload });
-  }
-}
-
-function getComputedStatsBundle() {
-  const rawStats = readJsonFile(statsFile(), { days: {} });
-  const stats = computeDailyStats(rawStats, settings.dailyGoalSessions);
-  return {
-    stats,
-    weeklyHistory: computeWeeklyHistory(rawStats, 7),
-    gymRank: computeGymRank(stats)
-  };
-}
-
-function pushPetRankUpdate() {
-  const { gymRank } = getComputedStatsBundle();
-  sendToPet('rank-updated', { gymRank });
-}
-
-function getDashboardSnapshot() {
-  const { stats, weeklyHistory, gymRank } = getComputedStatsBundle();
-  return {
-    stats,
-    weeklyHistory,
-    gymRank,
-    ideas: loadLocalIdeas(ideasFile()).slice().reverse(),
-    settings,
-    focus: buildFocusStatus(timerState),
-    tasks: getTasksSnapshot(tasksFile()),
-    agentHistory: loadAgentHistory(agentHistoryFile()),
-    cloudConfigured: Boolean(process.env.UIPATH_FLOW_WEBHOOK_URL && process.env.UIPATH_FLOW_API_KEY)
-  };
-}
-
-function pushDashboardUpdate() {
-  if (dashboardWindow && !dashboardWindow.isDestroyed()) {
-    dashboardWindow.webContents.send('dashboard-updated', getDashboardSnapshot());
   }
 }
 
@@ -250,7 +114,6 @@ function savePositionSoon() {
 }
 
 function canWander() {
-  const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
   return Boolean(
     !quitting
     && petWindow
@@ -259,8 +122,6 @@ function canWander() {
     && settings.roamingEnabled
     && !petSleeping
     && !dragOffset
-    && !pitchOpen
-    && !inActiveFocus
   );
 }
 
@@ -379,8 +240,6 @@ async function getSinglePerchedWindow(winId) {
 function jumpOffPerch() {
   perchJumpTimer = undefined;
   if (!petWindow || petWindow.isDestroyed() || dragOffset || petSleeping) return;
-  const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
-  if (inActiveFocus) return;
 
   const [curX] = petWindow.getPosition();
   const display = screen.getDisplayNearestPoint({ x: curX, y: 0 });
@@ -412,7 +271,6 @@ async function handlePerchTimeout() {
   if (!petWindow || petWindow.isDestroyed() || dragOffset || petSleeping || !canWander()) return;
 
   if (boxHopChain < 2 && perchedWindow) {
-    const [x, y] = petWindow.getPosition();
     const windows = await getVisibleDesktopWindows();
     const others = windows.filter((w) => w.id !== perchedWindow.id);
     if (others.length > 0) {
@@ -452,7 +310,6 @@ async function checkPerchedWindow() {
       return;
     }
 
-    // Perched window disappeared, minimized, or became too narrow: immediate gravity drop.
     stopPerchWatcher();
     startGravityFall({ withThud: true });
   } finally {
@@ -478,8 +335,7 @@ function startGravityFall({ withThud = true, jumpOff = false, jumpDirection = 0 
       petWindow.setPosition(Math.round(curX), Math.round(floorY));
       savePositionSoon();
     }
-    const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
-    sendToPet('motion-state', { state: petSleeping ? 'sleeping' : inActiveFocus ? 'focused' : 'idle' });
+    sendToPet('motion-state', { state: petSleeping ? 'sleeping' : 'idle' });
     return;
   }
 
@@ -521,8 +377,7 @@ function startGravityFall({ withThud = true, jumpOff = false, jumpDirection = 0 
           sleeping: petSleeping
         });
       } else {
-        const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
-        sendToPet('motion-state', { state: petSleeping ? 'sleeping' : inActiveFocus ? 'focused' : 'idle' });
+        sendToPet('motion-state', { state: petSleeping ? 'sleeping' : 'idle' });
       }
       scheduleNextWander(12000);
       return;
@@ -698,9 +553,8 @@ function animateAlongWaypoints(waypoints, targetMode, targetTitle, targetWindow 
         savePositionSoon();
         if (['flexing', 'working-out', 'pushups', 'shadowbox'].includes(arrivalState)) {
           setTimeout(() => {
-            const inActiveFocus = Boolean(timerState && timerState.kind === 'focus' && timerState.pausedRemainingMs == null);
             if (!moveFrameTimer && !petSleeping && !dragOffset) {
-              sendToPet('motion-state', { state: inActiveFocus ? 'focused' : 'idle' });
+              sendToPet('motion-state', { state: 'idle' });
             }
           }, 3400);
         }
@@ -753,152 +607,6 @@ function scheduleNextWander(delayMs = 7000 + Math.floor(Math.random() * 6000)) {
   }, delayMs);
 }
 
-function updateTrayTooltip() {
-  if (!tray) return;
-  const status = buildFocusStatus(timerState);
-  if (!status.active) {
-    const watched = getTasksSnapshot(tasksFile()).watchedTask;
-    if (watched && watched.timing?.hasDue) {
-      tray.setToolTip(`Chimtu — Task: ${watched.title} (${watched.timing.label})`);
-      return;
-    }
-    tray.setToolTip('Chimtu — Focus Companion');
-    return;
-  }
-  const label = status.paused ? 'Paused' : status.kind === 'break' ? 'Break' : 'Focus';
-  const taskSuffix = status.task ? ` (${status.task})` : '';
-  tray.setToolTip(`Chimtu — ${label} ${formatDurationCompact(status.remainingSeconds)}${taskSuffix}`);
-}
-
-function syncTrayTooltipTicker() {
-  clearInterval(trayTooltipTimer);
-  trayTooltipTimer = undefined;
-  updateTrayTooltip();
-  if (timerState && timerState.pausedRemainingMs == null) {
-    trayTooltipTimer = setInterval(updateTrayTooltip, 1000);
-  }
-}
-
-function clearActiveTimer() {
-  clearTimeout(activeTimer);
-  activeTimer = undefined;
-  clearTimeout(autoCycleBreakTimer);
-  autoCycleBreakTimer = undefined;
-  clearInterval(trayTooltipTimer);
-  trayTooltipTimer = undefined;
-  timerState = null;
-}
-
-function scheduleTimerCompletion(remainingMs, kind, minutes, task = '') {
-  clearTimeout(activeTimer);
-  activeTimer = setTimeout(() => {
-    clearActiveTimer();
-    if (kind === 'focus') {
-      const nextStats = recordCompletedSession(readJsonFile(statsFile(), { days: {} }), minutes);
-      writeJsonFile(statsFile(), nextStats);
-      pushPetRankUpdate();
-    }
-    sendToPet('timer-complete', { kind, minutes, task, soundEnabled: settings.soundEnabled });
-    pushDashboardUpdate();
-    updateTrayMenu();
-    updateTrayTooltip();
-    scheduleNextWander(8000);
-
-    if (kind === 'focus') {
-      void relayToUiPath('focus-complete', { minutes, task }).then((syncResult) => {
-        if (!settings.dnd) {
-          sendToPet('cloud-status', { message: syncResult.message });
-        }
-      });
-      if (settings.autoCycleBreak) {
-        autoCycleBreakTimer = setTimeout(() => {
-          autoCycleBreakTimer = undefined;
-          if (!quitting && !timerState) {
-            startTimer(5, 'break', '');
-          }
-        }, 3500);
-      }
-    }
-  }, remainingMs);
-}
-
-function startTimer(minutes = 25, kind = 'focus', task = '') {
-  const validMinutes = Math.min(180, Math.max(1, Math.round(Number(minutes) || 25)));
-  const normalizedKind = kind === 'break' ? 'break' : 'focus';
-  const cleanTask = String(task || '').trim().slice(0, 60);
-  const totalMs = validMinutes * 60 * 1000;
-
-  clearActiveTimer();
-  petSleeping = false;
-  if (normalizedKind === 'focus') {
-    clearTimeout(wanderTimer);
-    wanderTimer = undefined;
-    startGravityFall({ withThud: false });
-  }
-
-  timerState = {
-    kind: normalizedKind,
-    minutes: validMinutes,
-    task: cleanTask,
-    totalMs,
-    endAt: Date.now() + totalMs,
-    pausedRemainingMs: null
-  };
-
-  scheduleTimerCompletion(totalMs, normalizedKind, validMinutes, cleanTask);
-  sendToPet('timer-start', { kind: normalizedKind, minutes: validMinutes, task: cleanTask });
-  syncTrayTooltipTicker();
-  pushDashboardUpdate();
-  updateTrayMenu();
-  return buildFocusStatus(timerState);
-}
-
-function pauseTimer() {
-  if (!timerState || timerState.pausedRemainingMs != null) return buildFocusStatus(timerState);
-  clearTimeout(activeTimer);
-  activeTimer = undefined;
-  timerState = {
-    ...timerState,
-    pausedRemainingMs: Math.max(1000, timerState.endAt - Date.now())
-  };
-  sendToPet('timer-paused', { kind: timerState.kind });
-  syncTrayTooltipTicker();
-  pushDashboardUpdate();
-  updateTrayMenu();
-  return buildFocusStatus(timerState);
-}
-
-function resumeTimer() {
-  if (!timerState || timerState.pausedRemainingMs == null) return buildFocusStatus(timerState);
-  const remainingMs = Math.max(1000, timerState.pausedRemainingMs);
-  timerState = {
-    ...timerState,
-    endAt: Date.now() + remainingMs,
-    pausedRemainingMs: null
-  };
-  if (timerState.kind === 'focus') {
-    stopMovement('focused');
-    stopPerchWatcher();
-  }
-  scheduleTimerCompletion(remainingMs, timerState.kind, timerState.minutes, timerState.task);
-  sendToPet('timer-resumed', { kind: timerState.kind });
-  syncTrayTooltipTicker();
-  pushDashboardUpdate();
-  updateTrayMenu();
-  return buildFocusStatus(timerState);
-}
-
-function cancelTimer() {
-  if (!timerState) return false;
-  clearActiveTimer();
-  sendToPet('timer-cancelled', {});
-  syncTrayTooltipTicker();
-  pushDashboardUpdate();
-  updateTrayMenu();
-  scheduleNextWander(10000);
-  return true;
-}
-
 function togglePetVisibility() {
   if (!petWindow || petWindow.isDestroyed()) return;
   if (petWindow.isVisible()) {
@@ -919,92 +627,23 @@ function summonChimtu() {
   petWindow.setAlwaysOnTop(true);
   petWindow.moveTop();
   petWindow.focus();
-  if (petSleeping) {
-    petSleeping = false;
-  }
+  petSleeping = false;
   sendToPet('summon', {});
   updateTrayMenu();
 }
 
-function startWellnessCues() {
-  stretchTimer = setInterval(() => {
-    if (!petSleeping && !settings.dnd && settings.wellnessReminders) {
-      sendToPet('stretch', {});
-    }
-  }, 45 * 60 * 1000);
-  hydrationTimer = setInterval(() => {
-    if (!petSleeping && !settings.dnd && settings.wellnessReminders) {
-      sendToPet('hydrate', {});
-    }
-  }, 60 * 60 * 1000);
-}
-
-async function relayToUiPath(event, payload) {
-  const endpoint = process.env.UIPATH_FLOW_WEBHOOK_URL;
-  const apiKey = process.env.UIPATH_FLOW_API_KEY;
-  if (!endpoint || !apiKey) {
-    return {
-      configured: false,
-      synced: false,
-      message: 'Cloud sync is ready when UIPATH_FLOW_WEBHOOK_URL and UIPATH_FLOW_API_KEY are set.'
-    };
-  }
-
-  const controller = new AbortController();
-  const requestTimeout = setTimeout(() => controller.abort(), 8000);
-  try {
-    const url = validateWebhookUrl(endpoint);
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-chimtu-key': apiKey },
-      body: JSON.stringify({ event, occurredAt: new Date().toISOString(), payload }),
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error(`Flow returned ${response.status}`);
-    return {
-      configured: true,
-      synced: true,
-      message: 'Synced with your UiPath cloud brain.'
-    };
-  } catch (error) {
-    console.error('UiPath Flow sync failed:', error.message);
-    return {
-      configured: true,
-      synced: false,
-      message: 'Cloud sync failed. Your pet is still working locally.'
-    };
-  } finally {
-    clearTimeout(requestTimeout);
-  }
-}
-
 function buildActionMenuTemplate() {
-  const status = buildFocusStatus(timerState);
   const items = [
-    { label: 'Ask Chimtu Agent...', accelerator: 'CommandOrControl+Shift+A', click: openAgentConsole },
-    { type: 'separator' }
-  ];
-
-  if (!status.active) {
-    items.push(
-      { label: 'Start 25 min focus', click: () => startTimer(25, 'focus') },
-      { label: 'Start 50 min deep work', click: () => startTimer(50, 'focus') },
-      { label: 'Start 5 min break', click: () => startTimer(5, 'break') }
-    );
-  } else {
-    items.push(
-      status.paused
-        ? { label: 'Resume timer', click: resumeTimer }
-        : { label: 'Pause timer', click: pauseTimer },
-      { label: 'Cancel timer', click: cancelTimer }
-    );
-  }
-
-  items.push(
-    { type: 'separator' },
-    { label: 'Climb to another tab/window', click: () => { petSleeping = false; if (petWindow && !petWindow.isDestroyed()) petWindow.show(); void startWanderStep({ force: true }); } },
     {
-      label: 'Actions & Breaks',
+      label: 'Climb to another tab/window',
+      click: () => {
+        petSleeping = false;
+        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
+        void startWanderStep({ force: true });
+      }
+    },
+    {
+      label: 'Actions',
       submenu: [
         { label: 'Pump dumbbell curls', click: () => { petSleeping = false; stopMovement(null); sendToPet('workout', {}); } },
         { label: 'Double-bicep flex', click: () => { petSleeping = false; stopMovement(null); sendToPet('flex', {}); } },
@@ -1015,54 +654,24 @@ function buildActionMenuTemplate() {
         { label: 'Water bottle sip', click: () => { petSleeping = false; stopMovement(null); sendToPet('hydrate-anim', {}); } }
       ]
     },
+    { type: 'separator' },
     {
       label: 'Let Chimtu wander',
       type: 'checkbox',
       checked: settings.roamingEnabled,
       click: () => updateSettings({ roamingEnabled: !settings.roamingEnabled })
-    }
-  );
-
-  const tasksSnap = getTasksSnapshot(tasksFile());
-  const watched = tasksSnap.watchedTask;
-  const tasksSubmenu = [];
-  if (watched) {
-    tasksSubmenu.push(
-      { label: `${watched.title.slice(0, 34)} (${watched.timing?.label || 'No due time'})`, enabled: false },
-      { type: 'separator' },
-      {
-        label: 'Remind me now',
-        click: () => {
-          const msg = watched.timing?.hasDue
-            ? `Task "${watched.title}" — ${watched.timing.label}!`
-            : `Next up: "${watched.title}"`;
-          sendToPet('task-reminder', { message: msg, task: watched, overdue: Boolean(watched.timing?.overdue) });
-        }
-      },
-      { label: 'Start 25m focus on this task', click: () => startTimer(25, 'focus', watched.title) },
-      {
-        label: 'Mark task complete',
-        click: () => {
-          completeLocalTask(tasksFile(), watched.id);
-          pushTasksState();
-          sendToPet('task-reminder', { message: `Completed "${watched.title}"!`, overdue: false });
-        }
-      },
-      { type: 'separator' }
-    );
-  }
-  tasksSubmenu.push({ label: 'Manage Tasks & Reminders...', click: () => openDashboardWindow() });
-
-  items.push(
-    { type: 'separator' },
-    { label: 'Tasks & Reminders', submenu: tasksSubmenu },
-    { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) petWindow.show(); sendToPet('open-pitch', {}); } },
-    { label: 'Agent Console & Stats...', click: openDashboardWindow },
+    },
     {
-      label: settings.dnd ? 'Turn off Do Not Disturb' : 'Do Not Disturb',
+      label: 'Sound effects',
       type: 'checkbox',
-      checked: settings.dnd,
-      click: () => updateSettings({ dnd: !settings.dnd })
+      checked: settings.soundEnabled,
+      click: () => updateSettings({ soundEnabled: !settings.soundEnabled })
+    },
+    {
+      label: 'Pep-talks',
+      type: 'checkbox',
+      checked: settings.pepTalksEnabled,
+      click: () => updateSettings({ pepTalksEnabled: !settings.pepTalksEnabled })
     },
     { type: 'separator' },
     petSleeping
@@ -1084,7 +693,7 @@ function buildActionMenuTemplate() {
             updateTrayMenu();
           }
         }
-  );
+  ];
 
   if (petWindow && !petWindow.isDestroyed()) {
     items.push(
@@ -1109,8 +718,78 @@ function petMenu() {
 }
 
 function updateTrayMenu() {
-  if (!tray) return;
-  tray.setContextMenu(Menu.buildFromTemplate(buildActionMenuTemplate()));
+  if (tray) {
+    tray.setContextMenu(Menu.buildFromTemplate(buildActionMenuTemplate()));
+  }
+  pushMenuState();
+}
+
+function getMenuState() {
+  return { settings, sleeping: petSleeping };
+}
+
+function pushMenuState() {
+  if (menuWindow && !menuWindow.isDestroyed()) {
+    menuWindow.webContents.send('menu-state', getMenuState());
+  }
+}
+
+function closeCuteMenu() {
+  if (menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible()) {
+    menuWindow.hide();
+  }
+}
+
+function openCuteMenu() {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  const petBounds = petWindow.getBounds();
+  const display = screen.getDisplayNearestPoint({ x: petBounds.x, y: petBounds.y });
+  const pos = computeCuteMenuPosition(petBounds, display.workArea, MENU_SIZE);
+
+  if (menuWindow && !menuWindow.isDestroyed()) {
+    if (menuWindow.isVisible()) {
+      menuWindow.hide();
+      return;
+    }
+    menuWindow.setPosition(pos.x, pos.y);
+    menuWindow.show();
+    menuWindow.focus();
+    pushMenuState();
+    return;
+  }
+
+  menuWindow = new BrowserWindow({
+    width: MENU_SIZE.width,
+    height: MENU_SIZE.height,
+    x: pos.x,
+    y: pos.y,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    title: 'Chimtu Menu',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  menuWindow.setMenuBarVisibility(false);
+  configureWebSecurity(menuWindow);
+  menuWindow.loadFile('menu.html');
+  menuWindow.webContents.once('did-finish-load', () => {
+    pushMenuState();
+  });
+  menuWindow.on('blur', () => {
+    closeCuteMenu();
+  });
+  menuWindow.on('closed', () => {
+    menuWindow = null;
+  });
 }
 
 function createTrayIcon() {
@@ -1141,7 +820,7 @@ function createTrayIcon() {
 
 function createTray() {
   tray = new Tray(createTrayIcon());
-  tray.setToolTip('Chimtu — Focus Companion');
+  tray.setToolTip('Chimtu — Desktop Pet');
   tray.on('click', togglePetVisibility);
   updateTrayMenu();
 }
@@ -1151,49 +830,6 @@ function configureWebSecurity(win) {
   win.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });
-}
-
-function openDashboardWindow({ focusAgent = false } = {}) {
-  if (dashboardWindow && !dashboardWindow.isDestroyed()) {
-    dashboardWindow.show();
-    dashboardWindow.focus();
-    pushDashboardUpdate();
-    if (focusAgent) dashboardWindow.webContents.send('focus-agent-input');
-    return;
-  }
-
-  dashboardWindow = new BrowserWindow({
-    width: 460,
-    height: 740,
-    minWidth: 380,
-    minHeight: 520,
-    title: 'Chimtu — Agent & Dashboard',
-    backgroundColor: '#151821',
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-
-  configureWebSecurity(dashboardWindow);
-  dashboardWindow.loadFile('dashboard.html');
-  if (focusAgent) {
-    dashboardWindow.webContents.once('did-finish-load', () => {
-      if (dashboardWindow && !dashboardWindow.isDestroyed()) {
-        dashboardWindow.webContents.send('focus-agent-input');
-      }
-    });
-  }
-  dashboardWindow.on('closed', () => {
-    dashboardWindow = null;
-  });
-}
-
-function openAgentConsole() {
-  openDashboardWindow({ focusAgent: true });
 }
 
 function createWindow() {
@@ -1222,229 +858,68 @@ function createWindow() {
   petWindow.loadFile('index.html');
   petWindow.webContents.on('did-finish-load', () => {
     sendToPet('settings-updated', { settings });
-    pushPetRankUpdate();
-    sendToPet('task-watch-updated', { watchedTask: getTasksSnapshot(tasksFile()).watchedTask });
     startGravityFall({ withThud: false });
   });
   petWindow.webContents.on('context-menu', (event) => {
     event.preventDefault();
-    petMenu().popup({ window: petWindow });
+    openCuteMenu();
   });
   petWindow.on('moved', savePositionSoon);
   petWindow.on('show', updateTrayMenu);
-  petWindow.on('hide', updateTrayMenu);
+  petWindow.on('hide', () => {
+    closeCuteMenu();
+    updateTrayMenu();
+  });
 }
 
-ipcMain.handle('focus-status', () => buildFocusStatus(timerState));
 ipcMain.handle('get-settings', () => settings);
-ipcMain.handle('open-pet-menu', () => petMenu().popup({ window: petWindow }));
-ipcMain.handle('open-dashboard', () => openDashboardWindow());
-ipcMain.handle('open-agent-console', () => openAgentConsole());
+ipcMain.handle('get-menu-state', () => getMenuState());
+ipcMain.handle('open-pet-menu', () => openCuteMenu());
+ipcMain.on('close-cute-menu', () => closeCuteMenu());
 
-async function executeAgentActions(actions = []) {
-  const executed = [];
-  for (const act of actions) {
-    if (!act || typeof act !== 'object') continue;
-    if (act.type === 'start_timer') {
-      startTimer(act.minutes || 25, act.kind === 'break' ? 'break' : 'focus', act.task || '');
-      executed.push(`Started ${act.minutes || 25}m ${act.kind === 'break' ? 'break' : 'focus'}`);
-    } else if (act.type === 'pause_timer') {
-      pauseTimer();
-      executed.push('Paused timer');
-    } else if (act.type === 'resume_timer') {
-      resumeTimer();
-      executed.push('Resumed timer');
-    } else if (act.type === 'cancel_timer') {
-      cancelTimer();
-      executed.push('Cancelled timer');
-    } else if (act.type === 'add_task' && act.title) {
-      const created = addLocalTask(tasksFile(), {
-        title: act.title,
-        targetAt: act.targetAt || null
-      });
-      if (act.pin && created?.task?.id) {
-        pinLocalTask(tasksFile(), created.task.id);
-      }
-      pushTasksState();
-      executed.push(`Added task "${act.title}"`);
-    } else if (act.type === 'complete_task' && act.taskId) {
-      completeLocalTask(tasksFile(), act.taskId);
-      pushTasksState();
-      executed.push(`Completed "${act.title || 'task'}"`);
-    } else if (act.type === 'snooze_task' && act.taskId) {
-      const snap = getTasksSnapshot(tasksFile());
-      const target = snap.pending.find((t) => t.id === act.taskId);
-      const baseMs = target?.dueAt ? Math.max(Date.now(), Date.parse(target.dueAt) || Date.now()) : Date.now();
-      const nextIso = new Date(baseMs + (act.minutes || 15) * 60000).toISOString();
-      delete taskReminderState[String(act.taskId)];
-      setLocalTaskDeadline(tasksFile(), act.taskId, nextIso);
-      pushTasksState();
-      executed.push(`Snoozed "${act.title || 'task'}" +${act.minutes || 15}m`);
-    } else if (act.type === 'save_idea' && act.idea) {
-      const syncResult = await relayToUiPath('idea-pitched', { idea: act.idea });
-      saveLocalIdea(ideasFile(), act.idea, { synced: syncResult.synced });
-      executed.push(syncResult.synced ? 'Saved & synced note' : 'Saved note locally');
-    } else if (act.type === 'set_setting' && act.patch) {
-      updateSettings(act.patch);
-      executed.push('Updated settings');
-    } else if (act.type === 'pet_action') {
-      if (act.animation === 'climb') {
-        petSleeping = false;
-        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
-        void startWanderStep({ force: true });
-      } else if (act.animation === 'sleep') {
-        petSleeping = true;
-        stopMovement(null);
-      } else if (act.animation === 'wake') {
-        petSleeping = false;
-        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
-        scheduleNextWander(9000);
-      } else {
-        petSleeping = false;
-        stopMovement(null);
-        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
-      }
-      updateTrayMenu();
-      executed.push(`Pet: ${act.animation}`);
+const ALLOWED_MENU_ACTIONS = new Set(['workout', 'flex', 'pushups', 'shadowbox', 'stretch', 'hydrate-anim']);
+const ALLOWED_MENU_TOGGLES = new Set(['roamingEnabled', 'soundEnabled', 'pepTalksEnabled']);
+
+ipcMain.handle('menu-command', (_event, { command, payload } = {}) => {
+  if (command === 'action' && ALLOWED_MENU_ACTIONS.has(payload)) {
+    petSleeping = false;
+    stopMovement(null);
+    sendToPet(payload, {});
+    updateTrayMenu();
+  } else if (command === 'climb') {
+    closeCuteMenu();
+    petSleeping = false;
+    if (petWindow && !petWindow.isDestroyed()) petWindow.show();
+    void startWanderStep({ force: true });
+    updateTrayMenu();
+  } else if (command === 'toggle-setting' && ALLOWED_MENU_TOGGLES.has(payload)) {
+    updateSettings({ [payload]: !settings[payload] });
+  } else if (command === 'toggle-sleep') {
+    petSleeping = !petSleeping;
+    if (petSleeping) {
+      stopMovement(null);
+      sendToPet('sleep', {});
+    } else {
+      sendToPet('wake', {});
+      scheduleNextWander(9000);
     }
+    updateTrayMenu();
+    closeCuteMenu();
+  } else if (command === 'hide') {
+    closeCuteMenu();
+    if (petWindow && !petWindow.isDestroyed() && petWindow.isVisible()) {
+      stopMovement('idle');
+      petWindow.hide();
+    }
+    updateTrayMenu();
+  } else if (command === 'quit') {
+    app.quit();
   }
-  return executed;
-}
-
-ipcMain.handle('agent-ask', async (_event, rawMessage) => {
-  const message = String(rawMessage || '').trim().slice(0, 500);
-  if (!message) return { ok: false, snapshot: getDashboardSnapshot() };
-
-  appendAgentTurn(agentHistoryFile(), { role: 'user', text: message, provider: 'user' });
-  const context = {
-    ...getComputedStatsBundle(),
-    focus: buildFocusStatus(timerState),
-    tasks: getTasksSnapshot(tasksFile()),
-    ideas: loadLocalIdeas(ideasFile()).slice().reverse(),
-    settings,
-    sleeping: petSleeping
-  };
-
-  const result = await runAgentTurn({
-    message,
-    context,
-    provider: settings.agentProvider,
-    ollamaModel: settings.ollamaModel,
-    relayToUiPath
-  });
-
-  const executed = await executeAgentActions(result.actions);
-  appendAgentTurn(agentHistoryFile(), {
-    role: 'assistant',
-    text: result.reply,
-    provider: result.provider,
-    actions: executed
-  });
-
-  if (petWindow && !petWindow.isDestroyed()) {
-    sendToPet('agent-reply', {
-      state: result.animation || 'idle',
-      message: result.bubble || result.reply.slice(0, 28)
-    });
-  }
-
-  pushDashboardUpdate();
-  return { ok: true, result, executed, snapshot: getDashboardSnapshot() };
-});
-
-ipcMain.handle('agent-clear', () => {
-  clearAgentHistory(agentHistoryFile());
-  pushDashboardUpdate();
-  return { ok: true, snapshot: getDashboardSnapshot() };
-});
-ipcMain.handle('start-timer', (_event, payload) => {
-  const minutes = payload?.minutes ?? 25;
-  const kind = payload?.kind === 'break' ? 'break' : 'focus';
-  const task = payload?.task ?? '';
-  return startTimer(minutes, kind, task);
-});
-ipcMain.handle('pause-timer', () => pauseTimer());
-ipcMain.handle('resume-timer', () => resumeTimer());
-ipcMain.handle('cancel-timer', () => cancelTimer());
-ipcMain.handle('get-dashboard-data', () => getDashboardSnapshot());
-ipcMain.handle('update-settings', (_event, patch) => updateSettings(patch));
-ipcMain.handle('delete-idea', (_event, ideaId) => {
-  deleteLocalIdea(ideasFile(), String(ideaId || ''));
-  pushDashboardUpdate();
-  return getDashboardSnapshot();
-});
-ipcMain.handle('retry-sync-ideas', async () => {
-  const pending = loadLocalIdeas(ideasFile()).filter((item) => !item.synced);
-  const syncedIds = [];
-  for (const item of pending) {
-    const res = await relayToUiPath('idea-pitched', { idea: item.idea });
-    if (res.synced) syncedIds.push(item.id);
-  }
-  markIdeasSynced(ideasFile(), syncedIds);
-  pushDashboardUpdate();
-  return {
-    attempted: pending.length,
-    synced: syncedIds.length,
-    snapshot: getDashboardSnapshot()
-  };
-});
-ipcMain.handle('pitch-idea', async (_event, idea) => {
-  const text = String(idea || '').trim().slice(0, 500);
-  if (!text) return { ok: false, message: 'Tell Chimtu a little more about your idea.' };
-
-  const syncResult = await relayToUiPath('idea-pitched', { idea: text });
-  try {
-    saveLocalIdea(ideasFile(), text, { synced: syncResult.synced });
-    pushDashboardUpdate();
-  } catch (error) {
-    console.error('Unable to save idea locally:', error.message);
-  }
-
-  const message = syncResult.synced
-    ? 'Idea saved & synced with UiPath!'
-    : syncResult.configured
-      ? 'Idea saved locally (UiPath sync failed).'
-      : 'Idea saved locally!';
-
-  return { ok: true, synced: syncResult.synced, message };
-});
-
-ipcMain.handle('tasks-add', (_event, payload) => {
-  addLocalTask(tasksFile(), payload || {});
-  pushTasksState();
-  checkTaskReminders();
-  return { ok: true, snapshot: getDashboardSnapshot() };
-});
-ipcMain.handle('tasks-complete', (_event, taskId) => {
-  completeLocalTask(tasksFile(), taskId);
-  pushTasksState();
-  checkTaskReminders();
-  return { ok: true, snapshot: getDashboardSnapshot() };
-});
-ipcMain.handle('tasks-pin', (_event, taskId) => {
-  pinLocalTask(tasksFile(), taskId);
-  pushTasksState();
-  checkTaskReminders();
-  return { ok: true, snapshot: getDashboardSnapshot() };
-});
-ipcMain.handle('tasks-set-deadline', (_event, payload) => {
-  if (payload?.taskId) delete taskReminderState[String(payload.taskId)];
-  setLocalTaskDeadline(tasksFile(), payload?.taskId, payload?.targetAt || null);
-  pushTasksState();
-  checkTaskReminders();
-  return { ok: true, snapshot: getDashboardSnapshot() };
-});
-
-ipcMain.on('pitch-open', (_event, open) => {
-  pitchOpen = Boolean(open);
-  if (pitchOpen) {
-    stopMovement('idle');
-  } else {
-    scheduleNextWander(8000);
-  }
+  return getMenuState();
 });
 
 ipcMain.on('begin-pet-drag', (_event, offset) => {
+  closeCuteMenu();
   stopMovement('idle');
   stopPerchWatcher();
   clearTimeout(wanderTimer);
@@ -1468,17 +943,11 @@ app.whenReady().then(() => {
   loadSettings();
   createWindow();
   createTray();
-  startWellnessCues();
-  startTaskReminderLoop();
   scheduleNextWander(3500);
 
   const registered = globalShortcut.register('CommandOrControl+Shift+C', summonChimtu);
   if (!registered) {
     console.warn('Could not register global shortcut CommandOrControl+Shift+C');
-  }
-  const registeredAgent = globalShortcut.register('CommandOrControl+Shift+A', openAgentConsole);
-  if (!registeredAgent) {
-    console.warn('Could not register global shortcut CommandOrControl+Shift+A');
   }
 });
 
@@ -1492,13 +961,9 @@ app.on('will-quit', () => {
 
 app.on('before-quit', () => {
   quitting = true;
-  clearActiveTimer();
   stopPerchWatcher();
   clearTimeout(wanderTimer);
   clearInterval(moveFrameTimer);
-  clearInterval(stretchTimer);
-  clearInterval(hydrationTimer);
-  clearInterval(taskReminderTimer);
   clearTimeout(positionSaveTimer);
   saveCurrentPosition();
 });

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none';" />
+    <title>Chimtu Menu</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 4px;
+        overflow: hidden;
+        background: transparent;
+        font-family: system-ui, -apple-system, sans-serif;
+        user-select: none;
+      }
+      .card {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 9px;
+        border: 2px solid #14151c;
+        border-radius: 14px;
+        background: #fffdf5;
+        color: #161822;
+        box-shadow: 3px 3px 0 #14151c;
+        animation: pop-in .14s cubic-bezier(.22, 1.25, .36, 1);
+      }
+      @keyframes pop-in {
+        from { opacity: 0; transform: scale(.92) translateY(-4px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding-bottom: 5px;
+        border-bottom: 1.5px dashed #d7d2c2;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 850;
+        letter-spacing: .01em;
+      }
+      .headband {
+        width: 14px;
+        height: 10px;
+        border-radius: 3px;
+        border: 1.5px solid #14151c;
+        background: linear-gradient(180deg, #f4b986 0 38%, #d63d44 38% 72%, #f4b986 72% 100%);
+        flex: 0 0 auto;
+      }
+      .mood-tag {
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 2px 6px;
+        border-radius: 99px;
+        border: 1.5px solid #14151c;
+        background: #eef4ff;
+        color: #27407c;
+      }
+      .close-btn {
+        width: 20px;
+        height: 20px;
+        border: 1.5px solid #14151c;
+        border-radius: 99px;
+        background: #fff;
+        color: #14151c;
+        font: 800 12px/1 system-ui, sans-serif;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        padding: 0;
+      }
+      .close-btn:hover { background: #ffe4e6; }
+      .section-label {
+        font-size: 9.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: #6b6f7c;
+      }
+      .actions-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      button {
+        border: 1.5px solid #14151c;
+        border-radius: 9px;
+        background: #fff;
+        color: #161822;
+        font: 750 10.5px system-ui, sans-serif;
+        cursor: pointer;
+        transition: transform .08s ease, background .12s ease, box-shadow .08s ease;
+        box-shadow: 1.5px 1.5px 0 #14151c;
+      }
+      button:hover {
+        background: #f3f6ff;
+        transform: translate(-0.5px, -0.5px);
+      }
+      button:active {
+        transform: translate(1px, 1px);
+        box-shadow: 0 0 0 #14151c;
+      }
+      .act-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 5px 3px;
+        font-size: 9.5px;
+      }
+      .act-icon { font-size: 13px; line-height: 1.1; }
+      .climb-btn {
+        width: 100%;
+        padding: 6px 8px;
+        background: #e7eeff;
+        color: #1e356d;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .climb-btn:hover { background: #d6e3ff; }
+      .toggles-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      .toggle-btn {
+        padding: 5px 4px;
+        font-size: 10px;
+        background: #f5f2e8;
+        color: #5a5d68;
+      }
+      .toggle-btn.on {
+        background: #dcfce7;
+        color: #14532d;
+      }
+      .foot-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr .8fr;
+        gap: 5px;
+        margin-top: auto;
+      }
+      .foot-btn {
+        padding: 5px 4px;
+        font-size: 10px;
+      }
+      .foot-btn.sleep { background: #fef3c7; color: #78350f; }
+      .foot-btn.quit { background: #ffe4e6; color: #881337; }
+      .foot-btn.quit:hover { background: #fecdd3; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="head">
+        <div class="brand">
+          <span class="headband" aria-hidden="true"></span>
+          <span>Chimtu</span>
+          <span class="mood-tag" id="mood-tag">Awake</span>
+        </div>
+        <button type="button" class="close-btn" id="close-btn" title="Close">×</button>
+      </div>
+
+      <div class="section-label">Moves</div>
+      <div class="actions-grid">
+        <button type="button" class="act-btn" data-action="workout"><span class="act-icon">🏋️</span><span>Curls</span></button>
+        <button type="button" class="act-btn" data-action="flex"><span class="act-icon">💪</span><span>Flex</span></button>
+        <button type="button" class="act-btn" data-action="pushups"><span class="act-icon">🔥</span><span>Push-ups</span></button>
+        <button type="button" class="act-btn" data-action="shadowbox"><span class="act-icon">🥊</span><span>Box</span></button>
+        <button type="button" class="act-btn" data-action="stretch"><span class="act-icon">🙆</span><span>Stretch</span></button>
+        <button type="button" class="act-btn" data-action="hydrate-anim"><span class="act-icon">💧</span><span>Sip</span></button>
+      </div>
+
+      <button type="button" class="climb-btn" id="climb-btn">🧗 Climb another window</button>
+
+      <div class="toggles-row">
+        <button type="button" class="toggle-btn" id="toggle-roam">🐾 Wander</button>
+        <button type="button" class="toggle-btn" id="toggle-sound">🔊 Sound</button>
+        <button type="button" class="toggle-btn" id="toggle-pep">💬 Pep</button>
+      </div>
+
+      <div class="foot-row">
+        <button type="button" class="foot-btn sleep" id="sleep-btn">😴 Sleep</button>
+        <button type="button" class="foot-btn" id="hide-btn">🙈 Hide</button>
+        <button type="button" class="foot-btn quit" id="quit-btn">Quit</button>
+      </div>
+    </div>
+    <script src="menu.js"></script>
+  </body>
+</html>

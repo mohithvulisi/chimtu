@@ -4,7 +4,6 @@ node_modules/
 .codex/
 .entire/
 .aws/
-ChimtuCloudBrain/userProfile/
 *.log
 *.zip
 *.nupkg
