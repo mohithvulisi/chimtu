@@ -41,10 +41,18 @@ const {
   pinLocalTask,
   setLocalTaskDeadline
 } = require('../lib/chimtu-core');
+const {
+  planLocalAgentTurn,
+  evaluateAgentCheckIn,
+  loadAgentHistory,
+  appendAgentTurn,
+  clearAgentHistory
+} = require('../lib/chimtu-agent');
 
-test('normalizeSettings clamps goal and preserves defaults', () => {
+test('WINDOW_SIZE is micro 80x92 and normalizeSettings clamps goal and preserves defaults', () => {
+  assert.deepEqual(WINDOW_SIZE, { width: 80, height: 92 });
   assert.deepEqual(normalizeSettings(), DEFAULT_SETTINGS);
-  assert.deepEqual(normalizeSettings({ dailyGoalSessions: 50, dnd: true, soundEnabled: false, roamingEnabled: false, autoCycleBreak: true, taskReminders: false }), {
+  assert.deepEqual(normalizeSettings({ dailyGoalSessions: 50, dnd: true, soundEnabled: false, roamingEnabled: false, autoCycleBreak: true, taskReminders: false, agentProvider: 'ollama', ollamaModel: 'qwen2.5' }), {
     dailyGoalSessions: 20,
     soundEnabled: false,
     wellnessReminders: true,
@@ -52,9 +60,12 @@ test('normalizeSettings clamps goal and preserves defaults', () => {
     roamingEnabled: false,
     autoCycleBreak: true,
     taskReminders: false,
-    dnd: true
+    dnd: true,
+    agentProvider: 'ollama',
+    ollamaModel: 'qwen2.5'
   });
   assert.equal(normalizeSettings({ dailyGoalSessions: -3 }).dailyGoalSessions, 1);
+  assert.equal(normalizeSettings({ agentProvider: 'invalid' }).agentProvider, 'local');
 });
 
 test('recordCompletedSession and computeDailyStats track sessions, minutes, and streaks', () => {
@@ -428,6 +439,98 @@ test('local task store supports adding, pinning, updating deadlines, and complet
     snap = completeLocalTask(storeFile, secondId, now);
     assert.equal(snap.tasks.length, 1);
     assert.equal(getTasksSnapshot(storeFile, now).watchedTask.title, 'Finish slide deck');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('planLocalAgentTurn plans focus timers, tasks, notes, compound commands, and status at zero cost', () => {
+  const now = new Date(2026, 10, 30, 12, 0, 0);
+  const ctx = {
+    stats: { todaySessions: 2, dailyGoalSessions: 4, todayMinutes: 50, streakDays: 3 },
+    gymRank: { title: 'Pumped' },
+    focus: { active: false },
+    tasks: { pending: [{ id: 't1', title: 'Review PR', timing: { label: '20m left' } }], watchedTask: { id: 't1', title: 'Review PR', timing: { label: '20m left' } } },
+    ideas: [{ id: 'i1', idea: 'Cache agent prompt templates' }]
+  };
+
+  const focusRes = planLocalAgentTurn('focus 25m on auth refactor', ctx, now);
+  assert.equal(focusRes.provider, 'local-agent');
+  assert.equal(focusRes.animation, 'focused');
+  assert.deepEqual(focusRes.actions, [{ type: 'start_timer', minutes: 25, kind: 'focus', task: 'auth refactor' }]);
+
+  const taskRes = planLocalAgentTurn('add task deploy build in 45m and pin it', ctx, now);
+  assert.equal(taskRes.actions[0].type, 'add_task');
+  assert.equal(taskRes.actions[0].title, 'deploy build');
+  assert.equal(taskRes.actions[0].pin, true);
+  assert.ok(taskRes.actions[0].targetAt);
+
+  const noteRes = planLocalAgentTurn('note: switch webhook to async queue', ctx, now);
+  assert.deepEqual(noteRes.actions, [{ type: 'save_idea', idea: 'switch webhook to async queue' }]);
+
+  const compoundRes = planLocalAgentTurn('do pushups and start 5m break', ctx, now);
+  assert.equal(compoundRes.actions.length, 2);
+  assert.equal(compoundRes.actions[0].type, 'pet_action');
+  assert.equal(compoundRes.actions[1].type, 'start_timer');
+  assert.equal(compoundRes.actions[1].kind, 'break');
+
+  const statusRes = planLocalAgentTurn('how am I doing?', ctx, now);
+  assert.match(statusRes.reply, /2\/4 sessions/);
+  assert.match(statusRes.reply, /Pumped/);
+
+  const pushupsRes = planLocalAgentTurn('push-ups', ctx, now);
+  assert.deepEqual(pushupsRes.actions, [{ type: 'pet_action', animation: 'pushups' }]);
+
+  const noteBreakRes = planLocalAgentTurn('note: take a break', ctx, now);
+  assert.deepEqual(noteBreakRes.actions, [{ type: 'save_idea', idea: 'take a break' }]);
+
+  const taskFocusRes = planLocalAgentTurn('add task focus on auth in 30m', ctx, now);
+  assert.equal(taskFocusRes.actions[0].type, 'add_task');
+  assert.equal(taskFocusRes.actions[0].title, 'focus on auth');
+
+  const questionRes = planLocalAgentTurn('what should I focus on next?', ctx, now);
+  assert.deepEqual(questionRes.actions, []);
+  assert.match(questionRes.reply, /Review PR/);
+
+  const plainFocusRes = planLocalAgentTurn('focus for 25m', ctx, now);
+  assert.deepEqual(plainFocusRes.actions, [{ type: 'start_timer', minutes: 25, kind: 'focus', task: '' }]);
+
+  const compoundTakeRes = planLocalAgentTurn('do pushups and take a 5m break', ctx, now);
+  assert.equal(compoundTakeRes.actions.length, 2);
+  assert.equal(compoundTakeRes.actions[0].type, 'pet_action');
+  assert.equal(compoundTakeRes.actions[1].type, 'start_timer');
+  assert.equal(compoundTakeRes.actions[1].kind, 'break');
+});
+
+test('evaluateAgentCheckIn and agent history store work cleanly', () => {
+  const now = new Date(2026, 10, 30, 12, 0, 0);
+  const goalHit = evaluateAgentCheckIn(
+    {
+      stats: { todaySessions: 4, dailyGoalSessions: 4, dateKey: '2026-11-30' },
+      tasks: {},
+      settings: { dnd: false },
+      sleeping: false
+    },
+    {},
+    now
+  );
+  assert.equal(goalHit.animation, 'cheering');
+  assert.equal(evaluateAgentCheckIn(
+    { stats: { todaySessions: 4, dailyGoalSessions: 4, dateKey: '2026-11-30' }, tasks: {}, settings: { dnd: false }, sleeping: false },
+    goalHit.nextState,
+    now
+  ), null);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chimtu-agent-history-'));
+  try {
+    const file = path.join(dir, 'agent.json');
+    appendAgentTurn(file, { role: 'user', text: 'status' });
+    appendAgentTurn(file, { role: 'assistant', text: 'Looking strong!', actions: ['Flex'] });
+    const loaded = loadAgentHistory(file);
+    assert.equal(loaded.length, 2);
+    assert.equal(loaded[1].actions[0], 'Flex');
+    clearAgentHistory(file);
+    assert.deepEqual(loadAgentHistory(file), []);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

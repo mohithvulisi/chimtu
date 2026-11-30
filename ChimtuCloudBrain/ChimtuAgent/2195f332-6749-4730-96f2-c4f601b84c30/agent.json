@@ -1,0 +1,88 @@
+{
+  "version": "1.2.0",
+  "settings": {
+    "model": "gpt-5.4",
+    "maxTokens": 16384,
+    "temperature": 0,
+    "engine": "basic-v2",
+    "mode": "standard"
+  },
+  "projectId": "2195f332-6749-4730-96f2-c4f601b84c30",
+  "id": "2195f332-6749-4730-96f2-c4f601b84c30",
+  "name": "coach",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "prepare__output__message": {},
+      "prepare__output__contextSummary": {}
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "reply": {
+        "type": "string"
+      },
+      "bubble": {
+        "type": "string"
+      },
+      "animation": {
+        "type": "string"
+      },
+      "actionType": {
+        "type": "string"
+      },
+      "actionPayload": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "reply",
+      "bubble",
+      "animation",
+      "actionType",
+      "actionPayload"
+    ]
+  },
+  "metadata": {
+    "storageVersion": "50.0.0",
+    "isConversational": false,
+    "showProjectCreationExperience": false
+  },
+  "type": "lowCode",
+  "guardrails": [],
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are Chimtu, a micro 3D gym-buddy desktop companion and productivity agent. Respond concisely, encouragingly, and practically. Return a result conforming to the output schema. reply: helpful 1-2 sentence response for the Agent Console. bubble: ultra-short phrase under 24 characters for the 80x92 pet speech bubble. animation: one of idle, focused, flex, workout, pushups, shadowbox, stretch, hydrate-anim, cheering. actionType: one of none, start_timer, pause_timer, resume_timer, cancel_timer, add_task, save_idea, pet_action. actionPayload: concise parameter string for actionType, or empty string when none.",
+      "contentTokens": [
+        {
+          "type": "simpleText",
+          "rawString": "You are Chimtu, a micro 3D gym-buddy desktop companion and productivity agent. Respond concisely, encouragingly, and practically. Return a result conforming to the output schema. reply: helpful 1-2 sentence response for the Agent Console. bubble: ultra-short phrase under 24 characters for the 80x92 pet speech bubble. animation: one of idle, focused, flex, workout, pushups, shadowbox, stretch, hydrate-anim, cheering. actionType: one of none, start_timer, pause_timer, resume_timer, cancel_timer, add_task, save_idea, pet_action. actionPayload: concise parameter string for actionType, or empty string when none."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": "User request: {{input.prepare__output__message}}\nDesktop context: {{input.prepare__output__contextSummary}}",
+      "contentTokens": [
+        {
+          "type": "simpleText",
+          "rawString": "User request: "
+        },
+        {
+          "type": "variable",
+          "rawString": "input.prepare__output__message"
+        },
+        {
+          "type": "simpleText",
+          "rawString": "\nDesktop context: "
+        },
+        {
+          "type": "variable",
+          "rawString": "input.prepare__output__contextSummary"
+        }
+      ]
+    }
+  ]
+}

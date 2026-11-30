@@ -32,6 +32,13 @@ const {
   pinLocalTask,
   setLocalTaskDeadline
 } = require('./lib/chimtu-core');
+const {
+  loadAgentHistory,
+  appendAgentTurn,
+  clearAgentHistory,
+  evaluateAgentCheckIn,
+  runAgentTurn
+} = require('./lib/chimtu-agent');
 
 const execFileAsync = promisify(execFile);
 
@@ -51,6 +58,7 @@ let trayTooltipTimer;
 let autoCycleBreakTimer;
 let taskReminderTimer;
 let taskReminderState = {};
+let agentCheckInState = {};
 let perchedWindow = null;
 let perchedCornerSide = null;
 let boxHopChain = 0;
@@ -99,6 +107,10 @@ function tasksFile() {
   return userDataPath('chimtu-tasks.json');
 }
 
+function agentHistoryFile() {
+  return userDataPath('chimtu-agent-history.json');
+}
+
 function pushTasksState() {
   const snap = getTasksSnapshot(tasksFile());
   sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
@@ -113,16 +125,35 @@ function checkTaskReminders() {
   sendToPet('task-watch-updated', { watchedTask: snap.watchedTask });
   updateTrayTooltip();
 
-  if (!settings.taskReminders || settings.dnd || petSleeping || !snap.watchedTask) return;
-  const alert = evaluateTaskReminder(snap.watchedTask, taskReminderState);
-  if (!alert) return;
+  if (settings.dnd || petSleeping) return;
+  if (settings.taskReminders && snap.watchedTask) {
+    const alert = evaluateTaskReminder(snap.watchedTask, taskReminderState);
+    if (alert) {
+      taskReminderState = alert.nextState;
+      sendToPet('task-reminder', {
+        message: alert.message,
+        task: snap.watchedTask,
+        overdue: alert.timing.overdue
+      });
+      return;
+    }
+  }
 
-  taskReminderState = alert.nextState;
-  sendToPet('task-reminder', {
-    message: alert.message,
-    task: snap.watchedTask,
-    overdue: alert.timing.overdue
-  });
+  const checkIn = evaluateAgentCheckIn(
+    { ...getComputedStatsBundle(), tasks: snap, settings, sleeping: petSleeping },
+    agentCheckInState
+  );
+  if (checkIn) {
+    agentCheckInState = checkIn.nextState;
+    appendAgentTurn(agentHistoryFile(), {
+      role: 'assistant',
+      text: checkIn.reply,
+      provider: 'proactive-agent',
+      actions: []
+    });
+    sendToPet('agent-reply', { state: checkIn.animation, message: checkIn.bubble });
+    pushDashboardUpdate();
+  }
 }
 
 function startTaskReminderLoop() {
@@ -184,6 +215,7 @@ function getDashboardSnapshot() {
     settings,
     focus: buildFocusStatus(timerState),
     tasks: getTasksSnapshot(tasksFile()),
+    agentHistory: loadAgentHistory(agentHistoryFile()),
     cloudConfigured: Boolean(process.env.UIPATH_FLOW_WEBHOOK_URL && process.env.UIPATH_FLOW_API_KEY)
   };
 }
@@ -948,7 +980,10 @@ async function relayToUiPath(event, payload) {
 
 function buildActionMenuTemplate() {
   const status = buildFocusStatus(timerState);
-  const items = [];
+  const items = [
+    { label: 'Ask Chimtu Agent...', accelerator: 'CommandOrControl+Shift+A', click: openAgentConsole },
+    { type: 'separator' }
+  ];
 
   if (!status.active) {
     items.push(
@@ -1016,13 +1051,13 @@ function buildActionMenuTemplate() {
       { type: 'separator' }
     );
   }
-  tasksSubmenu.push({ label: 'Manage Tasks & Reminders...', click: openDashboardWindow });
+  tasksSubmenu.push({ label: 'Manage Tasks & Reminders...', click: () => openDashboardWindow() });
 
   items.push(
     { type: 'separator' },
     { label: 'Tasks & Reminders', submenu: tasksSubmenu },
     { label: 'Pitch an idea...', click: () => { if (petWindow && !petWindow.isDestroyed()) petWindow.show(); sendToPet('open-pitch', {}); } },
-    { label: 'Stats & Ideas...', click: openDashboardWindow },
+    { label: 'Agent Console & Stats...', click: openDashboardWindow },
     {
       label: settings.dnd ? 'Turn off Do Not Disturb' : 'Do Not Disturb',
       type: 'checkbox',
@@ -1118,20 +1153,21 @@ function configureWebSecurity(win) {
   });
 }
 
-function openDashboardWindow() {
+function openDashboardWindow({ focusAgent = false } = {}) {
   if (dashboardWindow && !dashboardWindow.isDestroyed()) {
     dashboardWindow.show();
     dashboardWindow.focus();
     pushDashboardUpdate();
+    if (focusAgent) dashboardWindow.webContents.send('focus-agent-input');
     return;
   }
 
   dashboardWindow = new BrowserWindow({
-    width: 440,
-    height: 680,
+    width: 460,
+    height: 740,
     minWidth: 380,
-    minHeight: 500,
-    title: 'Chimtu — Stats & Ideas',
+    minHeight: 520,
+    title: 'Chimtu — Agent & Dashboard',
     backgroundColor: '#151821',
     autoHideMenuBar: true,
     webPreferences: {
@@ -1144,9 +1180,20 @@ function openDashboardWindow() {
 
   configureWebSecurity(dashboardWindow);
   dashboardWindow.loadFile('dashboard.html');
+  if (focusAgent) {
+    dashboardWindow.webContents.once('did-finish-load', () => {
+      if (dashboardWindow && !dashboardWindow.isDestroyed()) {
+        dashboardWindow.webContents.send('focus-agent-input');
+      }
+    });
+  }
   dashboardWindow.on('closed', () => {
     dashboardWindow = null;
   });
+}
+
+function openAgentConsole() {
+  openDashboardWindow({ focusAgent: true });
 }
 
 function createWindow() {
@@ -1192,6 +1239,124 @@ ipcMain.handle('focus-status', () => buildFocusStatus(timerState));
 ipcMain.handle('get-settings', () => settings);
 ipcMain.handle('open-pet-menu', () => petMenu().popup({ window: petWindow }));
 ipcMain.handle('open-dashboard', () => openDashboardWindow());
+ipcMain.handle('open-agent-console', () => openAgentConsole());
+
+async function executeAgentActions(actions = []) {
+  const executed = [];
+  for (const act of actions) {
+    if (!act || typeof act !== 'object') continue;
+    if (act.type === 'start_timer') {
+      startTimer(act.minutes || 25, act.kind === 'break' ? 'break' : 'focus', act.task || '');
+      executed.push(`Started ${act.minutes || 25}m ${act.kind === 'break' ? 'break' : 'focus'}`);
+    } else if (act.type === 'pause_timer') {
+      pauseTimer();
+      executed.push('Paused timer');
+    } else if (act.type === 'resume_timer') {
+      resumeTimer();
+      executed.push('Resumed timer');
+    } else if (act.type === 'cancel_timer') {
+      cancelTimer();
+      executed.push('Cancelled timer');
+    } else if (act.type === 'add_task' && act.title) {
+      const created = addLocalTask(tasksFile(), {
+        title: act.title,
+        targetAt: act.targetAt || null
+      });
+      if (act.pin && created?.task?.id) {
+        pinLocalTask(tasksFile(), created.task.id);
+      }
+      pushTasksState();
+      executed.push(`Added task "${act.title}"`);
+    } else if (act.type === 'complete_task' && act.taskId) {
+      completeLocalTask(tasksFile(), act.taskId);
+      pushTasksState();
+      executed.push(`Completed "${act.title || 'task'}"`);
+    } else if (act.type === 'snooze_task' && act.taskId) {
+      const snap = getTasksSnapshot(tasksFile());
+      const target = snap.pending.find((t) => t.id === act.taskId);
+      const baseMs = target?.dueAt ? Math.max(Date.now(), Date.parse(target.dueAt) || Date.now()) : Date.now();
+      const nextIso = new Date(baseMs + (act.minutes || 15) * 60000).toISOString();
+      delete taskReminderState[String(act.taskId)];
+      setLocalTaskDeadline(tasksFile(), act.taskId, nextIso);
+      pushTasksState();
+      executed.push(`Snoozed "${act.title || 'task'}" +${act.minutes || 15}m`);
+    } else if (act.type === 'save_idea' && act.idea) {
+      const syncResult = await relayToUiPath('idea-pitched', { idea: act.idea });
+      saveLocalIdea(ideasFile(), act.idea, { synced: syncResult.synced });
+      executed.push(syncResult.synced ? 'Saved & synced note' : 'Saved note locally');
+    } else if (act.type === 'set_setting' && act.patch) {
+      updateSettings(act.patch);
+      executed.push('Updated settings');
+    } else if (act.type === 'pet_action') {
+      if (act.animation === 'climb') {
+        petSleeping = false;
+        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
+        void startWanderStep({ force: true });
+      } else if (act.animation === 'sleep') {
+        petSleeping = true;
+        stopMovement(null);
+      } else if (act.animation === 'wake') {
+        petSleeping = false;
+        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
+        scheduleNextWander(9000);
+      } else {
+        petSleeping = false;
+        stopMovement(null);
+        if (petWindow && !petWindow.isDestroyed()) petWindow.show();
+      }
+      updateTrayMenu();
+      executed.push(`Pet: ${act.animation}`);
+    }
+  }
+  return executed;
+}
+
+ipcMain.handle('agent-ask', async (_event, rawMessage) => {
+  const message = String(rawMessage || '').trim().slice(0, 500);
+  if (!message) return { ok: false, snapshot: getDashboardSnapshot() };
+
+  appendAgentTurn(agentHistoryFile(), { role: 'user', text: message, provider: 'user' });
+  const context = {
+    ...getComputedStatsBundle(),
+    focus: buildFocusStatus(timerState),
+    tasks: getTasksSnapshot(tasksFile()),
+    ideas: loadLocalIdeas(ideasFile()).slice().reverse(),
+    settings,
+    sleeping: petSleeping
+  };
+
+  const result = await runAgentTurn({
+    message,
+    context,
+    provider: settings.agentProvider,
+    ollamaModel: settings.ollamaModel,
+    relayToUiPath
+  });
+
+  const executed = await executeAgentActions(result.actions);
+  appendAgentTurn(agentHistoryFile(), {
+    role: 'assistant',
+    text: result.reply,
+    provider: result.provider,
+    actions: executed
+  });
+
+  if (petWindow && !petWindow.isDestroyed()) {
+    sendToPet('agent-reply', {
+      state: result.animation || 'idle',
+      message: result.bubble || result.reply.slice(0, 28)
+    });
+  }
+
+  pushDashboardUpdate();
+  return { ok: true, result, executed, snapshot: getDashboardSnapshot() };
+});
+
+ipcMain.handle('agent-clear', () => {
+  clearAgentHistory(agentHistoryFile());
+  pushDashboardUpdate();
+  return { ok: true, snapshot: getDashboardSnapshot() };
+});
 ipcMain.handle('start-timer', (_event, payload) => {
   const minutes = payload?.minutes ?? 25;
   const kind = payload?.kind === 'break' ? 'break' : 'focus';
@@ -1310,6 +1475,10 @@ app.whenReady().then(() => {
   const registered = globalShortcut.register('CommandOrControl+Shift+C', summonChimtu);
   if (!registered) {
     console.warn('Could not register global shortcut CommandOrControl+Shift+C');
+  }
+  const registeredAgent = globalShortcut.register('CommandOrControl+Shift+A', openAgentConsole);
+  if (!registeredAgent) {
+    console.warn('Could not register global shortcut CommandOrControl+Shift+A');
   }
 });
 

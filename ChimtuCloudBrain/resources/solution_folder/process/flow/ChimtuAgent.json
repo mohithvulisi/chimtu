@@ -1,0 +1,38 @@
+{
+  "docVersion": "1.0.0",
+  "resource": {
+    "name": "ChimtuAgent",
+    "kind": "process",
+    "type": "flow",
+    "apiVersion": "orchestrator.uipath.com/v1",
+    "projectKey": "c7b33538-bf55-4196-8506-1fa6c868719f",
+    "dependencies": [
+      {
+        "kind": "package",
+        "name": "ChimtuAgent"
+      }
+    ],
+    "runtimeDependencies": [],
+    "folders": [
+      {
+        "fullyQualifiedName": "solution_folder"
+      }
+    ],
+    "spec": {
+      "type": "Flow",
+      "name": "ChimtuAgent",
+      "package": {
+        "key": "1d13c5d5-2b45-4331-9de7-ef72f36ab5f9"
+      },
+      "inputArguments": "{}",
+      "targetFrameworkValue": "Portable",
+      "retentionAction": "Delete",
+      "retentionPeriod": 30,
+      "staleRetentionAction": "Delete",
+      "staleRetentionPeriod": 180
+    },
+    "locks": [],
+    "key": "69cae131-c70b-402a-95f9-720a2aa10134",
+    "files": []
+  }
+}

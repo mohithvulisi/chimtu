@@ -13,6 +13,18 @@ contextBridge.exposeInMainWorld('chimtu', {
   onDashboardUpdated(callback) {
     return subscribe('dashboard-updated', callback);
   },
+  onFocusAgentInput(callback) {
+    return subscribe('focus-agent-input', callback);
+  },
+  askAgent(message) {
+    return ipcRenderer.invoke('agent-ask', message);
+  },
+  clearAgentHistory() {
+    return ipcRenderer.invoke('agent-clear');
+  },
+  openAgentConsole() {
+    return ipcRenderer.invoke('open-agent-console');
+  },
   focusStatus() {
     return ipcRenderer.invoke('focus-status');
   },

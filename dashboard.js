@@ -33,6 +33,14 @@ const tasksNewTime = document.getElementById('tasks-new-time');
 const tasksList = document.getElementById('tasks-list');
 const tasksStatus = document.getElementById('tasks-status');
 
+const agentLog = document.getElementById('agent-log');
+const agentForm = document.getElementById('agent-form');
+const agentInput = document.getElementById('agent-input');
+const agentClearBtn = document.getElementById('agent-clear');
+const agentProviderSelect = document.getElementById('agent-provider-select');
+const ollamaModelRow = document.getElementById('ollama-model-row');
+const ollamaModelInput = document.getElementById('ollama-model-input');
+
 let lastSnapshot = null;
 let liveTimerInterval;
 let customMinutesValue = 15;
@@ -365,6 +373,7 @@ function render(snapshot) {
   renderLiveTimer(focus);
   renderTimerControls(focus);
   renderWeeklyChart(weeklyHistory);
+  renderAgentHistory(snapshot.agentHistory || []);
   renderTasks(tasks);
   renderIdeas(ideas, cloudConfigured);
 
@@ -376,6 +385,47 @@ function render(snapshot) {
   autoBreakToggle.checked = Boolean(settings.autoCycleBreak);
   taskRemindersToggle.checked = Boolean(settings.taskReminders);
   dndToggle.checked = Boolean(settings.dnd);
+  agentProviderSelect.value = settings.agentProvider || 'local';
+  ollamaModelInput.value = settings.ollamaModel || 'llama3.2';
+  ollamaModelRow.style.display = agentProviderSelect.value === 'ollama' ? 'flex' : 'none';
+}
+
+function renderAgentHistory(history = []) {
+  agentLog.replaceChildren();
+  if (!history.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Ask Chimtu anything—e.g. "focus 25m on auth", "add task review PR in 1h", or "status".';
+    agentLog.appendChild(empty);
+    return;
+  }
+
+  for (const turn of history) {
+    const item = document.createElement('div');
+    item.className = `agent-msg ${turn.role === 'user' ? 'user' : 'assistant'}`;
+    item.textContent = turn.text;
+
+    if (turn.role !== 'user' && (turn.provider || (turn.actions && turn.actions.length))) {
+      const meta = document.createElement('div');
+      meta.className = 'agent-msg-meta';
+      if (turn.actions?.length) {
+        for (const act of turn.actions) {
+          const badge = document.createElement('span');
+          badge.className = 'badge synced';
+          badge.textContent = `✓ ${act}`;
+          meta.appendChild(badge);
+        }
+      }
+      if (turn.provider) {
+        const prov = document.createElement('span');
+        prov.textContent = turn.provider;
+        meta.appendChild(prov);
+      }
+      item.appendChild(meta);
+    }
+    agentLog.appendChild(item);
+  }
+  agentLog.scrollTop = agentLog.scrollHeight;
 }
 
 quickIdeaForm.addEventListener('submit', async (event) => {
@@ -436,6 +486,48 @@ taskRemindersToggle.addEventListener('change', () => {
 });
 dndToggle.addEventListener('change', () => {
   void window.chimtu.updateSettings({ dnd: dndToggle.checked });
+});
+agentProviderSelect.addEventListener('change', () => {
+  ollamaModelRow.style.display = agentProviderSelect.value === 'ollama' ? 'flex' : 'none';
+  void window.chimtu.updateSettings({ agentProvider: agentProviderSelect.value });
+});
+ollamaModelInput.addEventListener('change', () => {
+  void window.chimtu.updateSettings({ ollamaModel: ollamaModelInput.value.trim() || 'llama3.2' });
+});
+
+async function submitAgentPrompt(text) {
+  const prompt = String(text || '').trim();
+  if (!prompt) return;
+  const btn = agentForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    const res = await window.chimtu.askAgent(prompt);
+    if (res?.snapshot) render(res.snapshot);
+    if (res?.ok) agentInput.value = '';
+  } finally {
+    btn.disabled = false;
+    agentInput.focus();
+  }
+}
+
+agentForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void submitAgentPrompt(agentInput.value);
+});
+
+agentClearBtn.addEventListener('click', async () => {
+  const res = await window.chimtu.clearAgentHistory();
+  if (res?.snapshot) render(res.snapshot);
+});
+
+for (const chip of document.querySelectorAll('[data-agent-prompt]')) {
+  chip.addEventListener('click', () => {
+    void submitAgentPrompt(chip.getAttribute('data-agent-prompt'));
+  });
+}
+
+window.chimtu.onFocusAgentInput(() => {
+  agentInput.focus();
 });
 
 tasksAddForm.addEventListener('submit', async (event) => {

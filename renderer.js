@@ -304,7 +304,8 @@ pet.addEventListener('mouseleave', () => {
 });
 
 pet.addEventListener('mousemove', (event) => {
-  const normX = (event.clientX / 148) * 2 - 1;
+  const width = petCanvas.clientWidth || 80;
+  const normX = (event.clientX / width) * 2 - 1;
   chimtu3D?.setPointerLook(normX);
 });
 
@@ -555,4 +556,25 @@ window.chimtu.onPetAction(({ event, state, facingLeft, kind, minutes, task, mess
   if (event === 'stretch') playTimedAction('stretching', 'Shoulders back — 30s stretch break.', 5000, 7500);
   if (event === 'hydrate') playTimedAction('hydrating', 'Hydration check! Grab a sip of water.', 4800, 7500);
   if (event === 'cloud-status') say(message, 5500);
+  if (event === 'agent-reply') {
+    const animMap = {
+      flex: 'flexing',
+      workout: 'working-out',
+      stretch: 'stretching',
+      'hydrate-anim': 'hydrating',
+      sleep: 'sleeping',
+      wake: 'flexing'
+    };
+    const resolved = animMap[state] || state;
+    if (resolved === 'sleeping') {
+      clearTimeout(actionAnimTimeout);
+      setMotionState('sleeping');
+      if (message) say(message, 4500);
+    } else if (resolved && resolved !== 'idle' && resolved !== 'focused' && MOTION_CLASSES.includes(resolved)) {
+      playTimedAction(resolved, message, 3600, 4800);
+    } else {
+      if (resolved === 'focused') setMotionState('focused');
+      if (message) say(message, 4500);
+    }
+  }
 });

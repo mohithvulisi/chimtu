@@ -25,7 +25,7 @@
   ],
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check dashboard.js && node --check lib/chimtu-core.js && node --check lib/chimtu-3d.mjs",
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check dashboard.js && node --check lib/chimtu-core.js && node --check lib/chimtu-agent.js && node --check lib/chimtu-3d.mjs",
     "test": "node --test"
   },
   "devDependencies": {

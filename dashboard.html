@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none';" />
-    <title>Chimtu — Stats &amp; Ideas</title>
+    <title>Chimtu — Agent &amp; Dashboard</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
@@ -171,13 +171,38 @@
       }
       .empty { font-size: 12px; color: #8f9bb8; text-align: center; padding: 14px 4px; }
       .status-note { font-size: 11px; color: #9aa6c4; margin-top: 6px; min-height: 14px; }
+      .agent-log { display: flex; flex-direction: column; gap: 7px; max-height: 210px; overflow-y: auto; margin-bottom: 8px; padding-right: 2px; }
+      .agent-msg { border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .agent-msg.user { background: #26345e; border: 1px solid #4960a6; align-self: flex-end; max-width: 88%; }
+      .agent-msg.assistant { background: #141824; border: 1px solid #2a3248; align-self: flex-start; max-width: 94%; }
+      .agent-msg-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font-size: 9.5px; color: #8f9bb8; }
+      .agent-chip-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+      .agent-chip { padding: 3px 7px; font-size: 10px; border-radius: 99px; background: #172038; border-color: #354572; }
     </style>
   </head>
   <body>
     <div class="page-header">
-      <h1>Chimtu — Stats &amp; Ideas</h1>
+      <h1>Chimtu — Agent &amp; Dashboard</h1>
       <span class="rank-pill" id="rank-pill" title="Focus sessions &amp; streaks level up Chimtu">Rank: Warmup</span>
     </div>
+
+    <section class="card">
+      <div class="ideas-header">
+        <h2 style="margin: 0">Chimtu Agent</h2>
+        <button type="button" class="mini-btn" id="agent-clear">Clear</button>
+      </div>
+      <div class="agent-log" id="agent-log"></div>
+      <div class="agent-chip-row">
+        <button type="button" class="agent-chip" data-agent-prompt="status">Status</button>
+        <button type="button" class="agent-chip" data-agent-prompt="what should I do next?">Next step</button>
+        <button type="button" class="agent-chip" data-agent-prompt="focus 25m">Focus 25m</button>
+        <button type="button" class="agent-chip" data-agent-prompt="do pushups">Push-ups</button>
+      </div>
+      <form class="task-row" id="agent-form" style="margin-bottom: 0">
+        <input id="agent-input" type="text" maxlength="500" placeholder="Ask Chimtu: focus 25m on auth, add task..., note:..." />
+        <button type="submit" class="primary">Send</button>
+      </form>
+    </section>
 
     <section class="card">
       <h2>Today&apos;s Focus</h2>
@@ -272,6 +297,18 @@
       <div class="setting-row">
         <label for="dnd-toggle">Do Not Disturb</label>
         <input id="dnd-toggle" type="checkbox" />
+      </div>
+      <div class="setting-row">
+        <label for="agent-provider-select">Agent brain</label>
+        <select id="agent-provider-select">
+          <option value="local">Built-in Agent ($0 · Offline)</option>
+          <option value="ollama">Local Ollama ($0 · localhost)</option>
+          <option value="uipath">Local + UiPath Cloud Brain</option>
+        </select>
+      </div>
+      <div class="setting-row" id="ollama-model-row" style="display: none">
+        <label for="ollama-model-input">Ollama model</label>
+        <input id="ollama-model-input" type="text" maxlength="64" style="width: 140px; flex: 0 0 auto" placeholder="llama3.2" />
       </div>
     </section>
 

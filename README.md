@@ -5,7 +5,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933.svg)](https://nodejs.org/)
 [![UiPath Maestro Flow](https://img.shields.io/badge/UiPath-Maestro%20Flow-FA4616.svg)](ChimtuCloudBrain/)
 
-**Chimtu** is a lightweight, always-on-top pixel-art gym buddy desktop companion built with Electron. He wanders freely across your screen, climbs onto open windows and browser tab bars to sit and chill, runs distraction-free Pomodoro and Deep Work timers, tracks your daily focus streaks and quick notes locally, and optionally syncs activity to **UiPath Data Fabric** through the included **UiPath Maestro Flow** solution.
+**Chimtu** is a lightweight, always-on-top 3D voxel gym buddy desktop companion built with Electron. He wanders freely across your screen, climbs onto open windows and browser tab bars to sit and chill, runs distraction-free Pomodoro and Deep Work timers, includes a zero-cost local productivity agent (`Ctrl+Shift+A`), tracks your daily focus streaks and quick notes locally, and optionally syncs activity to **UiPath Data Fabric** through the included **UiPath Maestro Flow** solution.
 
 ---
 
@@ -13,7 +13,8 @@
 
 Chimtu is designed to be **compact, local-first, and practical**:
 
-- **Zero clutter:** A compact `148×168` transparent overlay window rendering an articulated **3D voxel Chimtu** via Three.js/WebGL with 4-side visibility (front chest/face, left & right walking profiles, and detailed racerback + headband knot when climbing).
+- **Zero clutter:** A micro `80×92` transparent overlay window rendering an articulated **3D voxel Chimtu** via Three.js/WebGL with 4-side visibility (front chest/face, left & right walking profiles, and detailed racerback + headband knot when climbing).
+- **Zero-cost desktop agent:** Press `Ctrl+Shift+A` (or right-click → **Ask Chimtu Agent...**) to chat with Chimtu locally at $0 cost—start focus timers, add/complete/snooze tasks, save notes, check daily streaks, or trigger pet actions, with optional local Ollama or UiPath Cloud Brain (`ChimtuAgent`) integration.
 - **Alive on your desktop:** Chimtu obeys gravity on your screen floor, strolls around, long-jumps up to catch high window borders, climbs non-fullscreen window edges or fullscreen corners, hops on arrival, waits 5 seconds before leaping off with a ground-cracking thud, and cycles through curls, push-ups, shadowboxing, water sips, stretches, and sleep.
 - **Respectful during deep work:** Autonomous wandering pauses automatically when you start a Focus timer, put Chimtu to sleep, drag him, or type a note.
 - **Works 100% offline:** Focus stats, streaks, tasks/deadlines, preferences, and quick notes are stored locally on your machine. UiPath Cloud Brain sync is completely optional.
@@ -75,7 +76,7 @@ npm start
 ### Development Checks & Tests
 
 ```bash
-npm run check   # Syntax-checks main.js, preload.js, renderer.js, dashboard.js, and lib/chimtu-core.js
+npm run check   # Syntax-checks main.js, preload.js, renderer.js, dashboard.js, and lib/*.js/mjs
 npm test        # Runs Node built-in unit tests (node --test)
 ```
 
@@ -84,6 +85,7 @@ npm test        # Runs Node built-in unit tests (node --test)
 ## Controls & Usage
 
 - **Summon Shortcut:** Press `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS) anytime to summon Chimtu to the front (and wake/unhide him).
+- **Agent Console Shortcut:** Press `Ctrl+Shift+A` (`Cmd+Shift+A` on macOS) anytime to open Chimtu's Agent Console & Dashboard.
 - **Drag:** Left-click and drag Chimtu anywhere on screen and drop him to watch gravity pull him down with a thud (his grounded position is remembered across restarts).
 - **Click / Double-click:** Single-click to poke Chimtu; double-click to start a 25-minute focus timer, or pause/resume the current timer.
 - **Hover:** Preview remaining timer countdown in a speech bubble.
@@ -92,13 +94,14 @@ npm test        # Runs Node built-in unit tests (node --test)
 
 | Action | What it does |
 | --- | --- |
+| **Ask Chimtu Agent...** | Opens the zero-cost local Agent Console (or optional Ollama / UiPath Cloud Brain). |
 | **Start 25 min focus / 50 min deep work / 5 min break** | Starts a focus or break countdown immediately. |
 | **Pause / Resume / Cancel timer** | Controls an active timer without losing progress. |
 | **Climb to another tab/window** | Sends Chimtu walking and climbing onto another visible desktop window or tab bar. |
 | **Actions & Breaks** | Trigger dumbbell curls, double-bicep flex, push-ups, shadowbox combo, overhead stretch, or water bottle sip on demand. |
 | **Let Chimtu wander** | Enables or disables autonomous screen wandering and window climbing. |
 | **Pitch an idea...** | Opens a quick inline form to save a note/idea locally (and sync to UiPath if configured). |
-| **Stats & Ideas...** | Opens the dashboard window for daily focus stats, saved notes, and preferences. |
+| **Agent Console & Stats...** | Opens the Agent Console & Dashboard window for chat, daily focus stats, tasks, saved notes, and preferences. |
 | **Do Not Disturb** | Silences stretch, hydration, and pep-talk bubbles. |
 | **Wake Chimtu / Make him sleep** | Toggles Chimtu's sleep state. |
 | **Hide / Show Chimtu** | Toggles pet window visibility from the tray. |
@@ -115,16 +118,17 @@ All local state is stored inside Electron's `app.getPath('userData')` directory:
 | `chimtu-position.json` | Last dragged window `(x, y)` coordinates (validated against active displays). |
 | `chimtu-stats.json` | Daily completed focus sessions and minutes (used for streaks and today's goal). |
 | `chimtu-ideas.json` | Saved notes/ideas with timestamps and cloud sync status. |
-| `chimtu-settings.json` | Saved preferences (daily goal, sound, wellness cues, pep-talks, roaming, auto-break, task reminders, DND). |
+| `chimtu-settings.json` | Saved preferences (daily goal, sound, wellness cues, pep-talks, roaming, auto-break, task reminders, DND, agent brain). |
 | `chimtu-tasks.json` | Local tasks, pinned task ID, and deadline timestamps for countdown reminders. |
+| `chimtu-agent-history.json` | Recent Agent Console conversation turns and executed actions. |
 
 ---
 
 ## Tasks & Countdown Reminders
 
-Chimtu includes a local **Tasks & Reminders** tracker right inside **Stats & Ideas...**:
+Chimtu includes a local **Tasks & Reminders** tracker right inside **Agent Console & Stats...**:
 
-- Add tasks with optional due timers (`15m`, `30m`, `1h`, `2h`, `4h`, or `+30m` quick-extend).
+- Add tasks with optional due timers (type any number of minutes or pick an exact clock time).
 - Pin/watch a task to display its live remaining time on Chimtu's overlay badge and system tray tooltip.
 - Chimtu sends gentle reminders at `60m`, `15m`, `5m`, `1m`, and overdue intervals, and lets you start a **25m Focus** session directly from any task or mark it **Done**.
 
@@ -186,12 +190,13 @@ uip maestro flow validate ChimtuCloudBrain/ChimtuWebhook/ChimtuWebhook.flow --ou
 | --- | --- |
 | `main.js` | Electron main process, tray, menus, timers, wandering/climbing loop, and UiPath relay. |
 | `lib/chimtu-core.js` | Pure helpers for stats, streaks, settings, local notes, local tasks/deadlines, window parsing, and perch math. |
+| `lib/chimtu-agent.js` | Zero-cost local tool-calling agent, proactive check-ins, and optional local Ollama / UiPath bridge. |
 | `preload.js` | Minimal safe IPC API exposed via `contextBridge`. |
-| `index.html` / `renderer.js` | Floating transparent WebGL companion UI, drag handling, task pill, and audio chime. |
+| `index.html` / `renderer.js` | Floating transparent `80×92` WebGL companion UI, drag handling, task pill, and audio chime. |
 | `lib/chimtu-3d.mjs` | Articulated Three.js 3D voxel Chimtu rig, 4-side rotation, animations, and 3D ground shockwave rings. |
-| `dashboard.html` / `dashboard.js` | Companion window for daily focus stats, saved notes, and preferences. |
-| `test/chimtu.test.js` | Unit tests for core helpers and `ChimtuWebhook` payload parsing. |
-| `ChimtuCloudBrain/` | UiPath `.uipx` solution and `ChimtuWebhook` Maestro Flow. |
+| `dashboard.html` / `dashboard.js` | Agent Console & companion dashboard for chat, daily focus stats, tasks, saved notes, and preferences. |
+| `test/chimtu.test.js` | Unit tests for core helpers, local agent, and `ChimtuWebhook` payload parsing. |
+| `ChimtuCloudBrain/` | UiPath `.uipx` solution with `ChimtuWebhook` and `ChimtuAgent` Maestro Flows. |
 | `CONTRIBUTING.md` | Contribution and PR guidelines. |
 | `LICENSE` | MIT License. |
 
