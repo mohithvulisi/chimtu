@@ -6,6 +6,10 @@
 
 **Chimtu** is a lightweight, always-on-top 3D voxel desktop pet built with Electron and Three.js. He lives on your desktop, obeys gravity, wanders across your screen, long-jumps and climbs onto open windows, sits on titlebars, and cycles through gym animations.
 
+![Chimtu 3D desktop pet and comic popup menu](assets/chimtu-desktop-menu.webp)
+
+![Chimtu articulated 3D voxel poses](assets/chimtu-states.webp)
+
 ---
 
 ## Features
