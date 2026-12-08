@@ -1,5 +1,6 @@
 # Chimtu
 
+[![CI](https://github.com/mohithvulisi/chimtu/actions/workflows/ci.yml/badge.svg)](https://github.com/mohithvulisi/chimtu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-33%2B-47848F.svg)](https://www.electronjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933.svg)](https://nodejs.org/)
